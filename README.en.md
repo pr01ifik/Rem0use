@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/icon.png" width="128" alt="Rem0use"></p>
+<p align="center"><img src="assets/icon.png" width="140" alt="Rem0use"></p>
 
 <h1 align="center">Rem0use</h1>
 
@@ -7,8 +7,8 @@
 </p>
 
 <p align="center">
-  Turn your iPhone into a remote control for your Mac: trackpad, air mouse, keyboard, live screen, apps and media.<br>
-  No account, no server, no cloud: everything goes directly between your iPhone and your Mac.
+  iPhone remote control for Mac: trackpad, air mouse (gyroscope), keyboard, live screen, app launcher and media keys.<br>
+  No account, no server, no cloud: the iPhone and the Mac talk directly to each other.
 </p>
 
 <p align="center">
@@ -21,19 +21,19 @@
 
 <table>
 <tr><td align="center"><img src="assets/screenshots/pair_en.png" width="190" alt="PIN pairing"><br><sub><b>PIN pairing</b></sub></td><td align="center"><img src="assets/screenshots/pad_en.png" width="190" alt="Trackpad"><br><sub><b>Trackpad</b></sub></td><td align="center"><img src="assets/screenshots/air_en.png" width="190" alt="Air mouse (Wiimote)"><br><sub><b>Air mouse (Wiimote)</b></sub></td><td align="center"><img src="assets/screenshots/screen_en.png" width="190" alt="Live screen"><br><sub><b>Live screen</b></sub></td></tr>
-<tr><td align="center"><img src="assets/screenshots/apps_en.png" width="190" alt="Apps"><br><sub><b>Apps</b></sub></td><td align="center"><img src="assets/screenshots/keyboard_en.png" width="190" alt="Keyboard"><br><sub><b>Keyboard</b></sub></td><td align="center"><img src="assets/screenshots/media_en.png" width="190" alt="Media"><br><sub><b>Media</b></sub></td><td align="center"><img src="assets/screenshots/mac_en.png" width="190" alt="Mac"><br><sub><b>The Mac shows the PIN in its menu bar</b></sub></td></tr>
+<tr><td align="center"><img src="assets/screenshots/apps_en.png" width="190" alt="Apps"><br><sub><b>Apps</b></sub></td><td align="center"><img src="assets/screenshots/keyboard_en.png" width="190" alt="Keyboard"><br><sub><b>Keyboard</b></sub></td><td align="center"><img src="assets/screenshots/media_en.png" width="190" alt="Media"><br><sub><b>Media</b></sub></td><td align="center"><img src="assets/screenshots/mac_en.png" width="190" alt="PIN shown in the Mac menu bar"><br><sub><b>PIN shown in the Mac menu bar</b></sub></td></tr>
 </table>
 
 <p align="center"><i>Interface preview (illustrations).</i></p>
 
 ## Features
 
-| Tab | What you can do |
+| Tab | Function |
 |---|---|
-| **Mouse** | Multi-touch trackpad, *mouse on a table*, or a Wiimote-style **air mouse** (gyroscope). Left / right click, scrolling, drag and drop. |
-| **Screen** | See your Mac's screen live on the iPhone (720p, 1080p or Max) and control it by touching the image. |
-| **Apps** | Launch any Mac app, keep favorites, list open windows and act on them: bring to front, maximize, left/right half, full screen, minimize, close. |
-| **Keyboard** | Type text directly, special keys (⏎ ⌫ ⇥ ⎋ arrows) and shortcuts (⌘C, ⌘V, ⌘Tab…). |
+| **Mouse** | Multi-touch trackpad, mouse-on-a-table mode (accelerometer, experimental) or Wiimote-style air mouse (gyroscope). Left and right click, scrolling, drag and drop. |
+| **Screen** | Live view of the Mac screen (720p, 1080p or Max), with touch control over the image. |
+| **Apps** | Launch any app, favorites, list of open windows and actions on them: bring to front, maximize, left/right half, full screen, minimize, close. |
+| **Keyboard** | Text input, special keys (⏎ ⌫ ⇥ ⎋, arrows) and shortcuts (⌘C, ⌘V, ⌘Tab…). |
 | **Media** | Play/pause, previous/next track, volume, mute, brightness. |
 
 ### Trackpad gestures
@@ -45,15 +45,19 @@
 | Double tap | Double click |
 | 2-finger tap | Right click |
 | 2-finger drag | Scroll |
-| Hold, then drag | Drag and drop |
+| Long press, then drag | Drag and drop |
 
 ### Air mouse
 
-In the **Mouse** tab, pick *Wiimote* mode: hold the iPhone like a remote and **point** at the screen. The iPhone reads its gyroscope (CoreMotion) and converts its orientation into an absolute cursor position. Hold the area to aim, release to reposition your hand, and use *Recenter pointer* if the cursor drifts. The range (degrees needed to cover the whole screen), speed and axis inversion are adjustable.
+*Wiimote* mode is used by holding the iPhone like a remote, pointed at the screen. The gyroscope rotation rate (CoreMotion) is integrated into angles, then mapped to an absolute cursor position on the main display.
+
+- The touch area acts as a clutch: while held, the pointer follows the orientation; once released, the hand can be repositioned without moving the cursor.
+- *Recenter pointer* makes the current orientation the screen center.
+- Adjustable settings: range (angle needed to cover the whole screen), speed, axis inversion.
 
 ## How it works
 
-Rem0use is made of **two apps** talking directly to each other:
+Two apps talk directly to each other:
 
 ```mermaid
 flowchart LR
@@ -69,27 +73,59 @@ flowchart LR
     S -- "JPEG frames, one at a time" --> V
 ```
 
-1. **Discovery.** The Mac (`RemouseServer`) advertises itself to nearby devices. The iPhone (`RemouseClient`) browses and lists available Macs. The transport is Apple's **Multipeer Connectivity**: Bluetooth or peer-to-peer Wi‑Fi, no router needed, with mandatory encryption.
-2. **PIN pairing.** The Mac shows a 6-digit code in its menu bar. You type it on the iPhone. A wrong code is rejected. The code is **single-use**: it is regenerated as soon as an iPhone connects, and at every launch. One iPhone at a time.
-3. **Commands.** Each gesture becomes a small JSON message (`move`, `button`, `scroll`, `text`, `key`, `shortcut`, `media`… see [`Shared/Protocol.swift`](Shared/Protocol.swift)) sent to the Mac. The Mac replays them as real system events with **CGEvent**: the cursor moves, clicks and keys behave like a real mouse and keyboard.
-4. **Live screen.** When you open the Screen tab, the Mac captures its main display with **ScreenCaptureKit**, compresses it to JPEG and sends it to the iPhone. The Mac sends the next frame only **after the previous one is acknowledged**: on a slow link, extra frames are dropped instead of piling up latency.
-5. **Apps and windows.** The Mac sends back its list of apps (with icons) and open windows; the iPhone then sends orders (launch, bring to front, tile, close…).
+1. **Discovery.** `RemouseServer` advertises itself to nearby devices; `RemouseClient` lists the Macs it finds. Transport is **Multipeer Connectivity** (Bluetooth or peer-to-peer Wi‑Fi, no router needed) with mandatory encryption.
+2. **PIN pairing.** The Mac shows a 6-digit code in its menu bar, to be typed on the iPhone. A wrong code gets the invitation rejected. The code is single-use: it is regenerated on every connection and at every launch. Only one iPhone is served at a time.
+3. **Commands.** Each gesture becomes a JSON message (`move`, `button`, `scroll`, `text`, `key`, `shortcut`, `media`… see [`Shared/Protocol.swift`](Shared/Protocol.swift)). The Mac replays them as system events through **CGEvent**: movement, clicks and keystrokes are indistinguishable from a real mouse and keyboard.
+4. **Live screen.** When the Screen tab opens, the Mac captures the main display with **ScreenCaptureKit**, compresses to JPEG and streams the frames. The next frame is sent only **after the previous one is acknowledged** (`frameAck`): on a slow link, surplus frames are dropped instead of piling up latency.
+5. **Apps and windows.** The Mac returns its app list (with icons) and open windows; the iPhone then sends orders (launch, bring to front, tile, close…).
 
 ### Security and privacy
 
-- Nothing leaves your proximity: no server, no account, no analytics.
-- **Encrypted** link protected by a **single-use 6-digit PIN**.
-- The Mac captures the screen only while the Screen tab is open on the iPhone.
-- Two macOS permissions are requested on first launch: **Accessibility** (to control mouse and keyboard) and **Screen Recording** (for the live view).
+- No server, account or analytics: data stays within proximity range.
+- Encrypted link, protected by a single-use 6-digit PIN.
+- Screen capture runs only while the Screen tab is displayed.
+- Two macOS permissions are required at first launch: **Accessibility** (mouse and keyboard control) and **Screen Recording** (live view).
 
 ## Installation
 
-Requirements: a Mac running macOS 15+, an iPhone running iOS 18+, Xcode, and an Apple developer account (a free one is enough to test on your own iPhone).
+Requirements: macOS 15+, iOS 18+, Xcode, an iPhone connected over USB and an Apple account (the free tier is enough for personal use).
 
-1. Clone the repo and open `Rem0use.xcodeproj`.
-2. In *Signing & Capabilities*, choose your **Team** for both targets (`Rem0use` and `Rem0useServer`) and replace the `com.example.rem0use` / `com.example.rem0use.server` bundle IDs with your own.
-3. Run **Rem0useServer** on the Mac. Grant *Accessibility* and *Screen Recording*, then note the **PIN** in the menu bar.
-4. Run **Rem0use** on the iPhone (Bluetooth on, allow local network), pick your Mac and enter the PIN.
+### 1. Get the code
+
+```bash
+git clone https://github.com/pr01ifik/Rem0use.git
+cd Rem0use
+open Rem0use.xcodeproj
+```
+
+### 2. Configure signing
+
+For each of the two targets, `Rem0use` (iPhone) and `Rem0useServer` (Mac), under *Signing & Capabilities*:
+
+1. Select a **Team** (Apple account added via *Xcode → Settings → Accounts*).
+2. Replace the **Bundle Identifier** with a unique one, for example `com.myname.rem0use` (iPhone) and `com.myname.rem0use.server` (Mac). The values in the repo (`com.example.*`) cannot be signed.
+
+### 3. Run the Mac app
+
+1. Pick the **Rem0useServer** scheme, destination **My Mac**, then **⌘R**.
+2. Grant **Accessibility** and **Screen Recording** in *System Settings → Privacy & Security*, then relaunch the app if needed.
+3. Open the menu bar icon to read the **PIN**.
+
+### 4. Run the iPhone app
+
+1. Plug in the iPhone, unlock it and enable **Developer Mode** (*Settings → Privacy & Security → Developer Mode*, restart required).
+2. Pick the **Rem0use** scheme, destination the iPhone, then **⌘R**.
+3. On an "Untrusted Developer" message: *Settings → General → VPN & Device Management*, then trust the account.
+4. Open the app, allow **local network** access, turn **Bluetooth** on, select the Mac and enter the PIN.
+
+### Troubleshooting
+
+| Symptom | Likely cause |
+|---|---|
+| The Mac does not show up | `Rem0useServer` is not running, Bluetooth is off, or local network access was denied (*Settings → Rem0use → Local Network*). |
+| The cursor does not move | *Accessibility* permission missing for `Rem0useServer`. |
+| Black screen | *Screen Recording* permission missing. |
+| PIN rejected | The code changes on every connection and every launch: use the one currently displayed. |
 
 ## Project structure
 
@@ -97,7 +133,7 @@ Requirements: a Mac running macOS 15+, an iPhone running iOS 18+, Xcode, and an 
 |---|---|
 | `RemouseServer/` | macOS menu bar app: networking, event injection (`InputInjector`), screen capture (`ScreenStreamer`), windows and apps. |
 | `RemouseClient/` | SwiftUI iPhone app: trackpad, motion sensors (`MotionPointer`), tabs. |
-| `Shared/` | The message protocol shared by both apps. |
-| `tools/` | Scripts: Xcode project, icon and translation generation. |
+| `Shared/` | Message protocol shared by both apps. |
+| `tools/` | Generation scripts: Xcode project, icons, translations. |
 
 Regenerate the Xcode project: `python3 tools/gen_xcodeproj.py`.
