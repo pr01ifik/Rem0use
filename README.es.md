@@ -56,7 +56,8 @@ En la pestaña *Pantalla*, la imagen del Mac se comporta como una pantalla táct
 | Toque | Clic en el punto tocado |
 | Doble toque | Doble clic (y abre el teclado) |
 | Toque con 2 dedos | Clic derecho |
-| Deslizar con 1 o 2 dedos | Desplazamiento |
+| Deslizar con 1 dedo | Mover el cursor, como un ratón |
+| Deslizar con 2 dedos | Desplazamiento |
 | Pulsación larga y deslizar | Arrastrar y soltar |
 
 En vertical, una barra de ventana (botones cerrar / minimizar / maximizar, menú de mitad izquierda/derecha y pantalla completa) actúa sobre la ventana activa, y una fila inferior lista las ventanas abiertas: un toque la trae al frente. El botón *Escritorio* oculta todas las apps para mostrar el escritorio. Tras un doble toque o un arrastrar y soltar (selección de texto), aparece una barra *Cortar / Copiar / Pegar / Seleccionar todo* (⌘X ⌘C ⌘V ⌘A). En la pestaña *Ratón*, un doble toque o dos clics izquierdos rápidos abren el teclado del iPhone.

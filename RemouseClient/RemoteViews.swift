@@ -539,7 +539,7 @@ struct ScreenTab: View {
                     ProgressView("En attente de l'écran du Mac…").tint(.white).foregroundStyle(.white)
                 }
                 TouchScreenSurface(client: client, imageSize: client.screenImage?.size, fill: showsFill,
-                                   naturalScroll: naturalScroll, onDoubleTap: { typing = true },
+                                   naturalScroll: naturalScroll, sensitivity: sensitivity, onDoubleTap: { typing = true },
                                    onSelection: { revealEdit() }, onInteract: { showEdit = false })
                 KeyCapture(active: $typing, onText: { client.send(.text($0)) }, onDelete: { client.send(.key(.delete, modifiers: [])) },
                            onKey: { client.send(.key($0, modifiers: [])) })

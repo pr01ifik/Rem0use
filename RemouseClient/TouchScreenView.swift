@@ -2,8 +2,9 @@ import SwiftUI
 import UIKit
 
 /// Touch-screen surface laid over the live Mac screen: a touch acts exactly where the finger is.
-/// tap = click · double tap = double click · 2-finger tap = right click
-/// 1-finger drag = scroll · press-hold then drag = drag & drop · 2-finger drag = scroll
+/// Touch screen and mouse at once:
+/// tap = click where touched · double tap = double click · 2-finger tap = right click
+/// 1-finger drag = move the pointer like a mouse · 2-finger drag = scroll · press-hold then drag = drag & drop
 struct TouchScreenSurface: UIViewRepresentable {
     let client: RemoteClient
     /// Size of the displayed Mac image (to map touches onto it); nil until the first frame.
@@ -11,6 +12,7 @@ struct TouchScreenSurface: UIViewRepresentable {
     /// true = image fills the view (cropped), false = image fits inside it.
     var fill: Bool
     var naturalScroll: Bool
+    var sensitivity: Double = 1.6
     var onDoubleTap: (() -> Void)? = nil
     /// A text selection has probably just been made (double tap or end of a drag).
     var onSelection: (() -> Void)? = nil
@@ -23,8 +25,11 @@ struct TouchScreenSurface: UIViewRepresentable {
         v.isMultipleTouchEnabled = true
         let c = context.coordinator
 
+        let pan = UIPanGestureRecognizer(target: c, action: #selector(Coordinator.pan(_:)))
+        pan.maximumNumberOfTouches = 1
+
         let scroll = UIPanGestureRecognizer(target: c, action: #selector(Coordinator.scroll(_:)))
-        scroll.minimumNumberOfTouches = 1
+        scroll.minimumNumberOfTouches = 2
         scroll.maximumNumberOfTouches = 2
 
         let tap = UITapGestureRecognizer(target: c, action: #selector(Coordinator.tap(_:)))
@@ -42,7 +47,7 @@ struct TouchScreenSurface: UIViewRepresentable {
 
         scroll.delegate = c
         drag.delegate = c
-        [scroll, tap, doubleTap, twoFinger, drag].forEach(v.addGestureRecognizer)
+        [pan, scroll, tap, doubleTap, twoFinger, drag].forEach(v.addGestureRecognizer)
         return v
     }
 
@@ -93,6 +98,17 @@ struct TouchScreenSurface: UIViewRepresentable {
         @objc func rightClick(_ g: UITapGestureRecognizer) {
             guard let v = g.view else { return }
             haptic.impactOccurred(intensity: 1); place(g.location(in: v), in: v); parent.client.click(.right)
+        }
+
+        @objc func pan(_ g: UIPanGestureRecognizer) {
+            guard !dragging, let v = g.view else { return }
+            if g.state == .began { parent.onInteract?() }
+            let t = g.translation(in: v)
+            g.setTranslation(.zero, in: v)
+            // Same pointer acceleration as the trackpad.
+            let vel = g.velocity(in: v)
+            let gain = parent.sensitivity * (1 + min(hypot(vel.x, vel.y) / 1500, 2.0))
+            parent.client.send(.move(dx: Double(t.x * gain), dy: Double(t.y * gain)))
         }
 
         @objc func scroll(_ g: UIPanGestureRecognizer) {

@@ -56,7 +56,8 @@ In the *Screen* tab, the Mac image behaves like a touch screen: the finger posit
 | Tap | Click at the touched spot |
 | Double tap | Double click (then opens the keyboard) |
 | 2-finger tap | Right click |
-| 1- or 2-finger drag | Scroll |
+| 1-finger drag | Move the pointer, like a mouse |
+| 2-finger drag | Scroll |
 | Long press, then drag | Drag and drop |
 
 In portrait, a window bar (close / minimize / maximize buttons, menu for left/right half and full screen) acts on the active window, and a row at the bottom lists the open windows: tap one to bring it to front. The *Desktop* button hides every app to reveal the desktop. After a double tap or a drag and drop (text selection), a *Cut / Copy / Paste / Select all* bar appears (⌘X ⌘C ⌘V ⌘A). In the *Mouse* tab, a double tap or two quick left clicks open the iPhone keyboard.
