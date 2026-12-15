@@ -87,7 +87,7 @@ flowchart LR
 Requisitos: un Mac con macOS 15+, un iPhone con iOS 18+, Xcode y una cuenta de desarrollador de Apple (una gratuita basta para probar en tu propio iPhone).
 
 1. Clona el repositorio y abre `Rem0use.xcodeproj`.
-2. En *Signing & Capabilities*, elige tu **Team** para los dos targets (`Rem0use` y `Rem0useServer`) y sustituye los bundle IDs `com.example.*` por los tuyos.
+2. En *Signing & Capabilities*, elige tu **Team** para los dos targets (`Rem0use` y `Rem0useServer`) y sustituye los bundle IDs `com.example.rem0use` / `com.example.rem0use.server` por los tuyos.
 3. Ejecuta **Rem0useServer** en el Mac. Concede *Accesibilidad* y *Grabación de pantalla* y anota el **PIN** de la barra de menús.
 4. Ejecuta **Rem0use** en el iPhone (Bluetooth activado, permite la red local), elige tu Mac e introduce el PIN.
 
