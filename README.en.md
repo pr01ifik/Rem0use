@@ -34,6 +34,7 @@
 | **Screen** | Live view of the Mac screen (720p, 1080p or Max), as a touch screen: a touch acts at the exact spot touched on the Mac. Window bar (close, minimize, maximize, halves, full screen) at the top, open windows and a *Desktop* button at the bottom (portrait), copy/paste actions after a selection. |
 | **Apps** | Launch any app, favorites, list of open windows and actions on them: bring to front, maximize, left/right half, full screen, minimize, close. |
 | **Keyboard** | Text input, special keys (⏎ ⌫ ⇥ ⎋, arrows) and shortcuts (⌘C, ⌘V, ⌘Tab…). |
+| **Gamepad** | 🎮 button at the top of the screen: full-screen touch gamepad. Left stick = WASD or arrow keys, A/B/X/Y, L1/R1, Start/Select = keyboard keys (two layouts); right stick = mouse (camera), L2/R2 = right/left click. |
 | **Media** | Play/pause, previous/next track, volume, mute, brightness. |
 
 ### Trackpad gestures

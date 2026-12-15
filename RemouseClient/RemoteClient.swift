@@ -2,6 +2,13 @@ import Foundation
 import MultipeerConnectivity
 import UIKit
 
+struct Transfer: Identifiable {
+    let id = UUID()
+    let kind: TransferKind
+    let value: String
+    let title: String
+}
+
 struct DiscoveredMac: Identifiable {
     let peer: MCPeerID
     var name: String { peer.displayName }   // the Mac's full name
@@ -20,6 +27,7 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
     @Published var screenError: String?
     @Published var apps: [AppInfo] = []
     @Published var windows: [WindowInfo] = []
+    @Published var transfer: Transfer?
     @Published var icons: [String: UIImage] = [:]
 
     private let myPeer = MCPeerID(displayName: UIDevice.current.name)
@@ -117,6 +125,7 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
                 case .screenError(let e): self.screenError = e
                 case .appList(let list): self.apps = list
                 case .windowList(let list): self.windows = list
+                case .transfer(let k, let v, let t): self.transfer = Transfer(kind: k, value: v, title: t)
                 case .appIcon(let id, let png): if let img = UIImage(data: png) { self.icons[id] = img }
                 default: break
                 }

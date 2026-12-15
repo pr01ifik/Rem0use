@@ -13,6 +13,13 @@ final class InputInjector {
         "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46, ",": 43, ".": 47, "/": 44,
     ]
 
+    /// Named keys usable with `keyState` (gamepad mode).
+    private static let namedKeys: [String: CGKeyCode] = [
+        "space": 49, "return": 36, "escape": 53, "tab": 48, "delete": 51, "shift": 56,
+        "left": 123, "right": 124, "down": 125, "up": 126,
+    ]
+    private var heldKeys = Set<CGKeyCode>()
+
     private static func code(for key: SpecialKey) -> CGKeyCode {
         switch key {
         case .returnKey: 36
@@ -51,6 +58,7 @@ final class InputInjector {
         case .shortcut(let key, let mods):
             if let code = Self.keyCodes[key.lowercased()] { tap(code, flags: Self.flags(mods)) }
         case .media(let a): media(a)
+        case .keyState(let key, let down): keyState(key, down: down)
         default: break
         }
     }
@@ -110,6 +118,8 @@ final class InputInjector {
     func releaseAll() {
         if leftDown { button(.left, down: false, count: 1) }
         if rightDown { button(.right, down: false, count: 1) }
+        for code in heldKeys { postKey(code, down: false) }
+        heldKeys.removeAll()
     }
 
     // MARK: Keyboard
@@ -120,6 +130,21 @@ final class InputInjector {
             e?.flags = flags
             e?.post(tap: .cghidEventTap)
         }
+    }
+
+    /// Holds or releases a single key (gamepad buttons): no auto-tap, the state follows the finger.
+    private func keyState(_ name: String, down: Bool) {
+        guard let code = Self.namedKeys[name] ?? Self.keyCodes[name.lowercased()] else { return }
+        if down { guard heldKeys.insert(code).inserted else { return } }
+        else { guard heldKeys.remove(code) != nil else { return } }
+        postKey(code, down: down)
+    }
+
+    private func postKey(_ code: CGKeyCode, down: Bool) {
+        let e = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)
+        // Shift (56) is a modifier: it must also show up in the flags of the other keys while held.
+        e?.flags = heldKeys.contains(56) ? .maskShift : []
+        e?.post(tap: .cghidEventTap)
     }
 
     private func type(_ text: String) {

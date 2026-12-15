@@ -147,6 +147,11 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
                 case .stopScreen: Task { await self.screen.stop() }
                 case .frameAck: self.frameInFlight = false
                 case .requestWindows: self.sendWindows()
+                case .sendToPhone(let pid, let bundleID):
+                    Task {
+                        let r = await TransferService.collect(pid: pid, bundleID: bundleID) { self.injector.handle(.shortcut(key: "c", modifiers: [.command])) }
+                        self.send(.transfer(kind: r.kind, value: r.value, title: r.title))
+                    }
                 case .showDesktop:
                     let me = ProcessInfo.processInfo.processIdentifier
                     for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular && app.processIdentifier != me && app.bundleIdentifier != "com.apple.finder" { app.hide() }

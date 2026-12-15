@@ -118,6 +118,7 @@ struct RemoteView: View {
     @ObservedObject var client: RemoteClient
     let hostName: String
     @State private var tab = 0
+    @State private var showGamepad = false
     @Environment(\.verticalSizeClass) private var vsc
 
     var body: some View {
@@ -126,6 +127,8 @@ struct RemoteView: View {
             HStack {
                 Label(hostName, systemImage: "desktopcomputer").font(.subheadline.weight(.semibold))
                 Spacer()
+                Button { showGamepad = true } label: { Image(systemName: "gamecontroller").font(.title3) }
+                    .accessibilityLabel("Manette").padding(.trailing, 8)
                 Button("Déconnecter", role: .destructive) { client.disconnect() }.font(.subheadline)
             }
             .padding(.horizontal).padding(.vertical, 10)
@@ -139,6 +142,7 @@ struct RemoteView: View {
                 MediaTab(client: client).tabItem { Label("Média", systemImage: "play.circle") }.tag(4)
             }
         }
+        .fullScreenCover(isPresented: $showGamepad) { GamepadView(client: client) { showGamepad = false } }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
@@ -569,6 +573,7 @@ struct ScreenTab: View {
         .onChange(of: quality) { _, _ in start() }
         .onChange(of: active) { _, on in on ? start() : client.send(.stopScreen) }
         .onAppear { if active { start() } }
+        .sheet(item: $client.transfer) { TransferSheet(transfer: $0) }
         .task(id: active && !landscape) {
             guard active, !landscape else { return }
             if client.icons.isEmpty { client.send(.requestApps) }
@@ -612,6 +617,8 @@ struct ScreenTab: View {
                     .font(.footnote).lineLimit(1).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading)
+            Button { if let w { sendToPhone(w) } } label: { Image(systemName: "iphone.and.arrow.forward").font(.title3).frame(width: 36, height: 36) }
+                .disabled(w == nil).accessibilityLabel("Envoyer à l'iPhone")
             Menu {
                 if let w {
                     Button { act(w, .focus) } label: { Label("Mettre au premier plan", systemImage: "macwindow") }
@@ -659,6 +666,7 @@ struct ScreenTab: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
+                        Button { sendToPhone(w) } label: { Label("Envoyer à l'iPhone", systemImage: "iphone.and.arrow.forward") }
                         Button { selectedWin = w.id; act(w, .focus) } label: { Label("Mettre au premier plan", systemImage: "macwindow") }
                         Button { act(w, .maximize) } label: { Label("Agrandir", systemImage: "arrow.up.left.and.arrow.down.right") }
                         Button { act(w, .tileLeft) } label: { Label("Moitié gauche", systemImage: "rectangle.lefthalf.inset.filled") }
@@ -678,6 +686,11 @@ struct ScreenTab: View {
         }
         .frame(height: 68)
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func sendToPhone(_ w: WindowInfo) {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        client.send(.sendToPhone(pid: w.pid, bundleID: w.bundleID))
     }
 
     private func showDesktop() {
@@ -877,5 +890,53 @@ struct AppsTab: View {
         var f = favorites
         if f.contains(id) { f.remove(id) } else { f.insert(id) }
         favoritesRaw = f.sorted().joined(separator: ",")
+    }
+}
+
+// MARK: - Content received from the Mac
+
+struct TransferSheet: View {
+    let transfer: Transfer
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
+    @State private var copied = false
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("Reçu du Mac").font(.footnote).foregroundStyle(.secondary)
+            switch transfer.kind {
+            case .nothing:
+                Image(systemName: "text.cursor").font(.largeTitle).foregroundStyle(.secondary)
+                Text("Rien à envoyer").font(.headline)
+                Text("Sélectionne du texte dans l'app, puis réessaie.").font(.subheadline).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            case .url:
+                if !transfer.title.isEmpty { Text(transfer.title).font(.headline).lineLimit(2).multilineTextAlignment(.center) }
+                Text(transfer.value).font(.footnote).foregroundStyle(.secondary).lineLimit(3).multilineTextAlignment(.center)
+                if let url = URL(string: transfer.value) {
+                    Button { openURL(url); dismiss() } label: { Label("Ouvrir", systemImage: "safari").frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                }
+                actions
+            case .text:
+                ScrollView { Text(transfer.value).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled) }
+                    .padding(10).background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                actions
+            }
+        }
+        .padding(20)
+        .presentationDetents([.medium, .large])
+    }
+
+    private var actions: some View {
+        HStack(spacing: 12) {
+            Button {
+                UIPasteboard.general.string = transfer.value
+                copied = true
+            } label: { Label(copied ? "Copié" : "Copier", systemImage: copied ? "checkmark" : "doc.on.doc").frame(maxWidth: .infinity) }
+                .buttonStyle(.bordered).controlSize(.large)
+            ShareLink(item: transfer.value) { Label("Partager", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }
+                .buttonStyle(.bordered).controlSize(.large)
+        }
     }
 }

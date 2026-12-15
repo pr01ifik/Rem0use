@@ -41,6 +41,8 @@ enum SpecialKey: String, Codable {
     case left, right, up, down
 }
 
+enum TransferKind: String, Codable { case url, text, nothing }
+
 enum ClientMessage: Codable {
     case hello(pin: String, deviceName: String)
     case move(dx: Double, dy: Double)
@@ -53,6 +55,8 @@ enum ClientMessage: Codable {
     /// A letter/digit with modifiers, e.g. ⌘C
     case shortcut(key: String, modifiers: [Modifier])
     case media(MediaAction)
+    /// A key held down or released (gamepad mode). `key` is a letter/digit or a name like "space", "shift", "up".
+    case keyState(key: String, down: Bool)
     case startScreen(width: Int, fps: Int, quality: Double)
     case stopScreen
     case requestApps
@@ -62,6 +66,8 @@ enum ClientMessage: Codable {
     case requestWindows
     /// Hides every app so the Mac desktop is visible.
     case showDesktop
+    /// Asks the Mac for what an app is showing (browser URL or selected text) to open it on the iPhone.
+    case sendToPhone(pid: Int32, bundleID: String)
     case windowAction(id: String, pid: Int32, action: WindowAction)
 }
 
@@ -73,6 +79,7 @@ enum ServerMessage: Codable {
     case appList([AppInfo])
     case appIcon(bundleID: String, png: Data)
     case windowList([WindowInfo])
+    case transfer(kind: TransferKind, value: String, title: String)
 }
 
 /// Multipeer Connectivity service type (<= 15 chars, a-z 0-9 -).

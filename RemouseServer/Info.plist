@@ -9,5 +9,7 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Rem0use relie ton iPhone et ton Mac à proximité.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Rem0use lit l'adresse de l'onglet du navigateur pour l'envoyer à ton iPhone.</string>
 </dict>
 </plist>
