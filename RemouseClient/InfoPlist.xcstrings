@@ -1,0 +1,52 @@
+{
+  "sourceLanguage": "fr",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rem0use relie ton iPhone et ton Mac à proximité."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rem0use connects your iPhone and your nearby Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rem0use conecta tu iPhone con tu Mac cercano."
+          }
+        }
+      }
+    },
+    "NSMotionUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le gyroscope sert à déplacer le curseur (air mouse)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motion sensors move the cursor (air mouse)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los sensores de movimiento mueven el cursor (ratón aéreo)."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

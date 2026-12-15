@@ -1,0 +1,29 @@
+{
+  "sourceLanguage": "fr",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rem0use relie ton iPhone et ton Mac à proximité."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rem0use connects your iPhone and your nearby Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rem0use conecta tu iPhone con tu Mac cercano."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

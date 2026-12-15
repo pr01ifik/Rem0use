@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PLIST 1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_rem0use._tcp</string>
+		<string>_rem0use._udp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Rem0use relie ton iPhone et ton Mac à proximité.</string>
+</dict>
+</plist>

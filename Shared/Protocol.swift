@@ -1,0 +1,77 @@
+import Foundation
+
+// MARK: - Messages shared by the iPhone client and the Mac server
+
+struct AppInfo: Codable, Identifiable, Hashable {
+    let name: String
+    let bundleID: String
+    var running: Bool
+    var id: String { bundleID }
+}
+
+struct WindowInfo: Codable, Identifiable, Hashable {
+    let id: String
+    let pid: Int32
+    let app: String
+    let bundleID: String
+    let title: String
+    let minimized: Bool
+}
+
+enum WindowAction: String, Codable { case focus, close, minimize, maximize, fullscreen, tileLeft, tileRight }
+
+enum MouseButton: String, Codable { case left, right }
+
+enum MediaAction: String, Codable, CaseIterable {
+    case playPause, previous, next
+    case volumeDown, volumeUp, mute
+    case brightnessDown, brightnessUp
+}
+
+enum Modifier: String, Codable { case command, option, control, shift }
+
+enum SpecialKey: String, Codable {
+    case returnKey, delete, tab, escape, space
+    case left, right, up, down
+}
+
+enum ClientMessage: Codable {
+    case hello(pin: String, deviceName: String)
+    case move(dx: Double, dy: Double)
+    /// Absolute position on the main display, 0...1 on both axes (Wiimote mode).
+    case moveTo(x: Double, y: Double)
+    case button(MouseButton, down: Bool, clickCount: Int)
+    case scroll(dx: Double, dy: Double)
+    case text(String)
+    case key(SpecialKey, modifiers: [Modifier])
+    /// A letter/digit with modifiers, e.g. ⌘C
+    case shortcut(key: String, modifiers: [Modifier])
+    case media(MediaAction)
+    case startScreen(width: Int, fps: Int, quality: Double)
+    case stopScreen
+    case requestApps
+    case launchApp(bundleID: String)
+    /// Acknowledges a screen frame: the Mac sends the next one only after this.
+    case frameAck
+    case requestWindows
+    case windowAction(id: String, pid: Int32, action: WindowAction)
+}
+
+enum ServerMessage: Codable {
+    case welcome(hostName: String)
+    case rejected(reason: String)
+    case screenInfo(width: Double, height: Double)
+    case screenError(String)
+    case appList([AppInfo])
+    case appIcon(bundleID: String, png: Data)
+    case windowList([WindowInfo])
+}
+
+/// Multipeer Connectivity service type (<= 15 chars, a-z 0-9 -).
+let remouseServiceType = "rem0use"
+
+/// Sent as the invitation context: the Mac only accepts peers that know its PIN.
+struct InviteContext: Codable {
+    let pin: String
+    let deviceName: String
+}
