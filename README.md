@@ -31,7 +31,7 @@
 | Onglet | Fonction |
 |---|---|
 | **Souris** | Trackpad multitouch, souris posée sur une table (accéléromètre, expérimental) ou air mouse façon Wiimote (gyroscope). Clic gauche et droit, défilement, glisser-déposer. |
-| **Écran** | Affichage de l'écran du Mac en direct (720p, 1080p ou Max), avec contrôle tactile par-dessus l'image. |
+| **Écran** | Affichage de l'écran du Mac en direct (720p, 1080p ou Max), en écran tactile : un toucher agit à l'endroit exact touché sur le Mac. Clavier et options accessibles aussi en paysage. |
 | **Apps** | Lancement de n'importe quelle app, favoris, liste des fenêtres ouvertes et actions associées : premier plan, agrandir, moitié gauche ou droite, plein écran, réduire, fermer. |
 | **Clavier** | Saisie de texte, touches spéciales (⏎ ⌫ ⇥ ⎋, flèches) et raccourcis (⌘C, ⌘V, ⌘Tab…). |
 | **Média** | Lecture/pause, piste précédente/suivante, volume, muet, luminosité. |
@@ -46,6 +46,20 @@
 | Tap à 2 doigts | Clic droit |
 | Glissement à 2 doigts | Défilement |
 | Appui prolongé puis glissement | Glisser-déposer |
+
+### Écran tactile
+
+Dans l'onglet *Écran*, l'image du Mac se comporte comme un écran tactile : la position du doigt sur l'image correspond à la même position sur l'écran du Mac (position absolue, contrairement au trackpad).
+
+| Geste | Action |
+|---|---|
+| Tap | Clic à l'endroit touché |
+| Double tap | Double-clic (puis ouverture du clavier) |
+| Tap à 2 doigts | Clic droit |
+| Glissement à 1 ou 2 doigts | Défilement |
+| Appui prolongé puis glissement | Glisser-déposer |
+
+En paysage, l'image occupe tout l'écran (option *Remplir l'écran*), avec les boutons d'options et de clavier en haut à droite. Quand le clavier s'ouvre, l'image se réduit pour rester entièrement visible au-dessus.
 
 ### Air mouse
 

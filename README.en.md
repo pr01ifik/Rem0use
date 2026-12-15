@@ -31,7 +31,7 @@
 | Tab | Function |
 |---|---|
 | **Mouse** | Multi-touch trackpad, mouse-on-a-table mode (accelerometer, experimental) or Wiimote-style air mouse (gyroscope). Left and right click, scrolling, drag and drop. |
-| **Screen** | Live view of the Mac screen (720p, 1080p or Max), with touch control over the image. |
+| **Screen** | Live view of the Mac screen (720p, 1080p or Max), as a touch screen: a touch acts at the exact spot touched on the Mac. Keyboard and options also available in landscape. |
 | **Apps** | Launch any app, favorites, list of open windows and actions on them: bring to front, maximize, left/right half, full screen, minimize, close. |
 | **Keyboard** | Text input, special keys (⏎ ⌫ ⇥ ⎋, arrows) and shortcuts (⌘C, ⌘V, ⌘Tab…). |
 | **Media** | Play/pause, previous/next track, volume, mute, brightness. |
@@ -46,6 +46,20 @@
 | 2-finger tap | Right click |
 | 2-finger drag | Scroll |
 | Long press, then drag | Drag and drop |
+
+### Touch screen
+
+In the *Screen* tab, the Mac image behaves like a touch screen: the finger position on the image maps to the same position on the Mac screen (absolute positioning, unlike the trackpad).
+
+| Gesture | Action |
+|---|---|
+| Tap | Click at the touched spot |
+| Double tap | Double click (then opens the keyboard) |
+| 2-finger tap | Right click |
+| 1- or 2-finger drag | Scroll |
+| Long press, then drag | Drag and drop |
+
+In landscape, the image fills the whole screen (*Fill screen* option), with the options and keyboard buttons at the top right. When the keyboard opens, the image shrinks so it stays fully visible above it.
 
 ### Air mouse
 

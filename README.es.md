@@ -31,7 +31,7 @@
 | Pestaña | Función |
 |---|---|
 | **Ratón** | Trackpad multitáctil, modo ratón sobre una mesa (acelerómetro, experimental) o air mouse estilo Wiimote (giroscopio). Clic izquierdo y derecho, desplazamiento, arrastrar y soltar. |
-| **Pantalla** | Vista en directo de la pantalla del Mac (720p, 1080p o Máx), con control táctil sobre la imagen. |
+| **Pantalla** | Vista en directo de la pantalla del Mac (720p, 1080p o Máx), como pantalla táctil: un toque actúa en el punto exacto tocado del Mac. Teclado y opciones también disponibles en horizontal. |
 | **Apps** | Lanzamiento de cualquier app, favoritas, lista de ventanas abiertas y acciones sobre ellas: traer al frente, maximizar, mitad izquierda o derecha, pantalla completa, minimizar, cerrar. |
 | **Teclado** | Entrada de texto, teclas especiales (⏎ ⌫ ⇥ ⎋, flechas) y atajos (⌘C, ⌘V, ⌘Tab…). |
 | **Multimedia** | Reproducir/pausa, pista anterior/siguiente, volumen, silencio, brillo. |
@@ -46,6 +46,20 @@
 | Toque con 2 dedos | Clic derecho |
 | Arrastre con 2 dedos | Desplazamiento |
 | Pulsación larga y arrastre | Arrastrar y soltar |
+
+### Pantalla táctil
+
+En la pestaña *Pantalla*, la imagen del Mac se comporta como una pantalla táctil: la posición del dedo sobre la imagen corresponde a la misma posición en la pantalla del Mac (posición absoluta, a diferencia del trackpad).
+
+| Gesto | Acción |
+|---|---|
+| Toque | Clic en el punto tocado |
+| Doble toque | Doble clic (y abre el teclado) |
+| Toque con 2 dedos | Clic derecho |
+| Deslizar con 1 o 2 dedos | Desplazamiento |
+| Pulsación larga y deslizar | Arrastrar y soltar |
+
+En horizontal, la imagen ocupa toda la pantalla (opción *Llenar pantalla*), con los botones de opciones y teclado arriba a la derecha. Al abrir el teclado, la imagen se reduce para seguir visible por completo encima.
 
 ### Air mouse
 
