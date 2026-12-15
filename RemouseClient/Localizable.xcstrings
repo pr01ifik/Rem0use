@@ -921,25 +921,25 @@
         }
       }
     },
-    "Le trackpad fonctionne par-dessus l'écran.": {
+    "Touchez l'image : l'action a lieu à cet endroit sur le Mac.": {
       "extractionState": "manual",
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le trackpad fonctionne par-dessus l'écran."
+            "value": "Touchez l'image : l'action a lieu à cet endroit sur le Mac."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The trackpad works on top of the screen."
+            "value": "Touch the image: the action happens at that spot on the Mac."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El trackpad funciona sobre la pantalla."
+            "value": "Toca la imagen: la acción ocurre en ese punto del Mac."
           }
         }
       }

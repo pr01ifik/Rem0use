@@ -455,6 +455,33 @@ struct ScreenTab: View {
         ("720p", 1280, 12, 0.55), ("1080p", 1920, 10, 0.65), ("Max", 2560, 8, 0.75),
     ]
     private var landscape: Bool { vsc == .compact }
+    /// "Fill" crops the image; it is suspended while the keyboard is up so the whole Mac screen stays visible above it.
+    private var showsFill: Bool { landscape && fill && !typing }
+    private var safeInsets: UIEdgeInsets {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.keyWindow?.safeAreaInsets ?? .zero
+    }
+
+    /// Floating controls: options (landscape only) and keyboard, kept clear of the notch / rounded corners.
+    private var controls: some View {
+        HStack(spacing: 6) {
+            if landscape {
+                Menu {
+                    Toggle("Remplir l'écran", isOn: $fill)
+                    Picker("Qualité", selection: $quality) {
+                        ForEach(Self.presets.indices, id: \.self) { Text(LocalizedStringKey(Self.presets[$0].0)).tag($0) }
+                    }
+                } label: { controlIcon("slider.horizontal.3") }
+            }
+            Button { typing.toggle() } label: { controlIcon(typing ? "keyboard.chevron.compact.down" : "keyboard") }
+        }
+        .padding(.top, 6)
+        .padding(.trailing, landscape ? max(safeInsets.right, safeInsets.top, 0) + 6 : 6)
+    }
+
+    private func controlIcon(_ name: String) -> some View {
+        Image(systemName: name).font(.footnote).frame(width: 34, height: 34)
+            .background(.black.opacity(0.4), in: Circle()).foregroundStyle(.white.opacity(0.9))
+    }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -470,7 +497,7 @@ struct ScreenTab: View {
                 if let img = client.screenImage {
                     // In landscape, "fill" covers the whole iPhone screen and crops the top/bottom a little.
                     let img = Image(uiImage: img).resizable()
-                    if landscape && fill {
+                    if showsFill {
                         img.scaledToFill().frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
                     } else {
                         // Fit, centred both ways: the whole Mac desktop is visible.
@@ -483,42 +510,20 @@ struct ScreenTab: View {
                 } else {
                     ProgressView("En attente de l'écran du Mac…").tint(.white).foregroundStyle(.white)
                 }
-                TrackpadSurface(client: client, sensitivity: sensitivity, naturalScroll: naturalScroll,
-                                onDoubleTap: { typing = true })
+                TouchScreenSurface(client: client, imageSize: client.screenImage?.size, fill: showsFill,
+                                   naturalScroll: naturalScroll, onDoubleTap: { typing = true })
                 KeyCapture(active: $typing, onText: { client.send(.text($0)) }, onDelete: { client.send(.key(.delete, modifiers: [])) },
                            onKey: { client.send(.key($0, modifiers: [])) })
                     .frame(width: 1, height: 1).opacity(0.01).allowsHitTesting(false)
             }
-            .overlay(alignment: .topTrailing) {
-                // Show / hide the iPhone keyboard.
-                Button { typing.toggle() } label: {
-                    Image(systemName: typing ? "keyboard.chevron.compact.down" : "keyboard").font(.footnote).padding(8)
-                        .background(.black.opacity(0.35), in: Circle()).foregroundStyle(.white.opacity(0.85))
-                }
-                .padding(6)
-            }
-            .overlay(alignment: .topLeading) {
-                if landscape {
-                    // Full-screen mode: a discreet menu replaces the hidden controls.
-                    Menu {
-                        Toggle("Remplir l'écran", isOn: $fill)
-                        Picker("Qualité", selection: $quality) {
-                            ForEach(Self.presets.indices, id: \.self) { Text(LocalizedStringKey(Self.presets[$0].0)).tag($0) }
-                        }
-                    } label: {
-                        Image(systemName: "slider.horizontal.3").font(.footnote).padding(8)
-                            .background(.black.opacity(0.35), in: Circle()).foregroundStyle(.white.opacity(0.8))
-                    }
-                    .padding(.leading, 6).padding(.top, 6)
-                }
-            }
+            .overlay(alignment: .topTrailing) { controls }
             if !landscape {
-                Text("Le trackpad fonctionne par-dessus l'écran.").font(.caption2).foregroundStyle(.secondary)
+                Text("Touchez l'image : l'action a lieu à cet endroit sur le Mac.").font(.caption2).foregroundStyle(.secondary)
             }
         }
         .padding(landscape ? 0 : 16)
         .background(landscape ? Color.black : Color.clear)
-        .ignoresSafeArea(landscape ? .all : [])
+        .ignoresSafeArea(landscape ? .container : [])
         .statusBarHidden(landscape && active)
         .persistentSystemOverlays(landscape && active ? .hidden : .automatic)
         .toolbar(landscape && active ? .hidden : .visible, for: .tabBar)

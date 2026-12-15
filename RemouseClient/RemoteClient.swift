@@ -130,11 +130,11 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
 
     // MARK: API
 
-    func send(_ m: ClientMessage) {
+    func send(_ m: ClientMessage, reliable: Bool = false) {
         guard let s = session, let peer = s.connectedPeers.first, let data = try? encoder.encode(m) else { return }
         // Absolute pointer positions are superseded by the next one, so they may be dropped.
         var mode = MCSessionSendDataMode.reliable
-        if case .moveTo = m { mode = .unreliable }
+        if !reliable, case .moveTo = m { mode = .unreliable }
         try? s.send(data, toPeers: [peer], with: mode)
     }
 

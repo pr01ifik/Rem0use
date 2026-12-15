@@ -1,0 +1,123 @@
+import SwiftUI
+import UIKit
+
+/// Touch-screen surface laid over the live Mac screen: a touch acts exactly where the finger is.
+/// tap = click · double tap = double click · 2-finger tap = right click
+/// 1-finger drag = scroll · press-hold then drag = drag & drop · 2-finger drag = scroll
+struct TouchScreenSurface: UIViewRepresentable {
+    let client: RemoteClient
+    /// Size of the displayed Mac image (to map touches onto it); nil until the first frame.
+    var imageSize: CGSize?
+    /// true = image fills the view (cropped), false = image fits inside it.
+    var fill: Bool
+    var naturalScroll: Bool
+    var onDoubleTap: (() -> Void)? = nil
+
+    func makeUIView(context: Context) -> UIView {
+        let v = UIView()
+        v.backgroundColor = .clear
+        v.isMultipleTouchEnabled = true
+        let c = context.coordinator
+
+        let scroll = UIPanGestureRecognizer(target: c, action: #selector(Coordinator.scroll(_:)))
+        scroll.minimumNumberOfTouches = 1
+        scroll.maximumNumberOfTouches = 2
+
+        let tap = UITapGestureRecognizer(target: c, action: #selector(Coordinator.tap(_:)))
+        let doubleTap = UITapGestureRecognizer(target: c, action: #selector(Coordinator.doubleTap(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        tap.require(toFail: doubleTap)
+
+        let twoFinger = UITapGestureRecognizer(target: c, action: #selector(Coordinator.rightClick(_:)))
+        twoFinger.numberOfTouchesRequired = 2
+
+        let drag = UILongPressGestureRecognizer(target: c, action: #selector(Coordinator.drag(_:)))
+        drag.minimumPressDuration = 0.35
+        drag.allowableMovement = .greatestFiniteMagnitude
+        drag.numberOfTouchesRequired = 1
+
+        scroll.delegate = c
+        drag.delegate = c
+        [scroll, tap, doubleTap, twoFinger, drag].forEach(v.addGestureRecognizer)
+        return v
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) { context.coordinator.parent = self }
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var parent: TouchScreenSurface
+        private var dragging = false
+        private let haptic = UIImpactFeedbackGenerator(style: .light)
+
+        init(_ p: TouchScreenSurface) { parent = p }
+
+        /// Converts a point of the view into 0...1 coordinates of the Mac screen.
+        private func normalized(_ p: CGPoint, in view: UIView) -> (Double, Double) {
+            let b = view.bounds
+            var rect = b
+            if let s = parent.imageSize, s.width > 0, s.height > 0, b.width > 0, b.height > 0 {
+                let k = parent.fill ? max(b.width / s.width, b.height / s.height) : min(b.width / s.width, b.height / s.height)
+                let w = s.width * k, h = s.height * k
+                rect = CGRect(x: b.midX - w / 2, y: b.midY - h / 2, width: w, height: h)
+            }
+            let x = (p.x - rect.minX) / rect.width, y = (p.y - rect.minY) / rect.height
+            return (min(max(Double(x), 0), 1), min(max(Double(y), 0), 1))
+        }
+
+        private func place(_ p: CGPoint, in view: UIView) {
+            let (x, y) = normalized(p, in: view)
+            parent.client.send(.moveTo(x: x, y: y), reliable: true)
+        }
+
+        @objc func tap(_ g: UITapGestureRecognizer) {
+            guard let v = g.view else { return }
+            haptic.impactOccurred(); place(g.location(in: v), in: v); parent.client.click(.left)
+        }
+
+        @objc func doubleTap(_ g: UITapGestureRecognizer) {
+            guard let v = g.view else { return }
+            haptic.impactOccurred(); place(g.location(in: v), in: v)
+            parent.client.click(.left, count: 1)
+            parent.client.click(.left, count: 2)
+            parent.onDoubleTap?()
+        }
+
+        @objc func rightClick(_ g: UITapGestureRecognizer) {
+            guard let v = g.view else { return }
+            haptic.impactOccurred(intensity: 1); place(g.location(in: v), in: v); parent.client.click(.right)
+        }
+
+        @objc func scroll(_ g: UIPanGestureRecognizer) {
+            guard !dragging, let v = g.view else { return }
+            let t = g.translation(in: v)
+            g.setTranslation(.zero, in: v)
+            let s: Double = parent.naturalScroll ? 1 : -1
+            parent.client.send(.scroll(dx: Double(t.x) * s * 2, dy: Double(t.y) * s * 2))
+        }
+
+        @objc func drag(_ g: UILongPressGestureRecognizer) {
+            guard let v = g.view else { return }
+            let p = g.location(in: v)
+            switch g.state {
+            case .began:
+                dragging = true
+                haptic.impactOccurred(intensity: 1)
+                place(p, in: v)
+                parent.client.send(.button(.left, down: true, clickCount: 1))
+            case .changed:
+                place(p, in: v)
+            case .ended, .cancelled, .failed:
+                if dragging {
+                    place(p, in: v)
+                    parent.client.send(.button(.left, down: false, clickCount: 1))
+                }
+                dragging = false
+            default: break
+            }
+        }
+
+        func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { false }
+    }
+}

@@ -51,7 +51,7 @@ CLIENT = {
  "Éco": ("Eco", "Eco"),
  "Net": ("Sharp", "Nítida"),
  "En attente de l'écran du Mac…": ("Waiting for the Mac's screen…", "Esperando la pantalla del Mac…"),
- "Le trackpad fonctionne par-dessus l'écran.": ("The trackpad works on top of the screen.", "El trackpad funciona sobre la pantalla."),
+ "Touchez l'image : l'action a lieu à cet endroit sur le Mac.": ("Touch the image: the action happens at that spot on the Mac.", "Toca la imagen: la acción ocurre en ese punto del Mac."),
  "Rechercher une app": ("Search apps", "Buscar app"),
  "Chargement des apps…": ("Loading apps…", "Cargando apps…"),
  "Favoris": ("Favorites", "Favoritas"),
