@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 
 /// Collects what an app is showing so it can be sent to the iPhone:
 /// the current tab's URL for browsers, otherwise the selected text (copied with ⌘C).
@@ -10,12 +11,24 @@ enum TransferService {
         "com.google.Chrome", "com.google.Chrome.beta", "com.brave.Browser", "com.microsoft.edgemac",
         "company.thebrowser.Browser", "com.vivaldi.Vivaldi", "com.operasoftware.Opera",
     ]
+    /// Browsers without (or with unreliable) AppleScript: the address bar is copied with ⌘L, ⌘C.
+    private static let others: Set<String> = [
+        "org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "app.zen-browser.zen",
+        "org.mozilla.nightly", "com.duckduckgo.macos.browser", "org.chromium.Chromium",
+        "com.operasoftware.OperaGX", "com.sigmaos.sigmaos.macos", "ru.yandex.desktop.yandex-browser",
+    ]
 
     @MainActor
-    static func collect(pid: pid_t, bundleID: String, copy: @MainActor () -> Void) async -> Payload {
+    static func collect(pid: pid_t, bundleID: String, copy: @MainActor (_ key: String) -> Void) async -> Payload {
+        let isBrowser = bundleID == safari || chromium.contains(bundleID) || others.contains(bundleID)
         if bundleID == safari || chromium.contains(bundleID) {
             if let p = await browserTab(bundleID) { return p }
         }
+        if isBrowser, let p = await addressBar(pid: pid, copy: copy) { return p }
+        if bundleID == "com.apple.MobileSMS", let p = await messagesConversation(pid: pid) { return p }
+        // Any other app: what is selected (read directly, no clipboard), a music track, a link in a document…
+        if let t = accessibilitySelection(pid: pid) { return payload(for: t) }
+        if bundleID == "com.spotify.client", let p = await spotifyTrack() { return p }
         return await selection(pid: pid, copy: copy)
     }
 
@@ -27,7 +40,9 @@ enum TransferService {
             : "tell application id \"\(id)\" to return (URL of active tab of front window) & linefeed & (title of active tab of front window)"
         let out: String? = await Task.detached {
             var err: NSDictionary?
-            return NSAppleScript(source: script)?.executeAndReturnError(&err).stringValue
+            let r = NSAppleScript(source: script)?.executeAndReturnError(&err).stringValue
+            if let err { NSLog("Rem0use transfer AppleScript failed: \(err)") }
+            return r
         }.value
         guard let out, !out.isEmpty else { return nil }
         let parts = out.components(separatedBy: "\n")
@@ -36,18 +51,134 @@ enum TransferService {
         return Payload(kind: .url, value: url, title: parts.dropFirst().joined(separator: " "))
     }
 
-    // MARK: Any other app: the selected text
+    /// Any browser: focus the address bar, copy it, restore the clipboard.
+    @MainActor
+    private static func addressBar(pid: pid_t, copy: @MainActor (_ key: String) -> Void) async -> Payload? {
+        let pb = NSPasteboard.general
+        let saved = pb.string(forType: .string)
+        let before = pb.changeCount
+        NSRunningApplication(processIdentifier: pid)?.activate()
+        try? await Task.sleep(for: .milliseconds(300))
+        copy("l")
+        try? await Task.sleep(for: .milliseconds(250))
+        copy("c")
+        try? await Task.sleep(for: .milliseconds(300))
+        copy("escape")
+        defer { if pb.changeCount != before { pb.clearContents(); if let saved { pb.setString(saved, forType: .string) } } }
+        guard pb.changeCount != before, let text = pb.string(forType: .string) else { return nil }
+        var t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !t.contains("://"), !t.contains(where: \.isWhitespace), t.contains(".") { t = "https://" + t }
+        guard !t.contains(where: \.isWhitespace), let u = URL(string: t), ["http", "https"].contains(u.scheme) else { return nil }
+        return Payload(kind: .url, value: t, title: "")
+    }
+
+    // MARK: Any other app
+
+    /// Selected text through Accessibility: works in most native and Electron apps without touching the clipboard.
+    private static func accessibilitySelection(pid: pid_t) -> String? {
+        let app = AXUIElementCreateApplication(pid)
+        func text(of el: AXUIElement) -> String? {
+            var v: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(el, kAXSelectedTextAttribute as CFString, &v) == .success,
+                  let s = v as? String, !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return s
+        }
+        var f: CFTypeRef?
+        if AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &f) == .success,
+           let f, CFGetTypeID(f) == AXUIElementGetTypeID(), let s = text(of: f as! AXUIElement) { return s }
+        return nil
+    }
+
+    /// Messages: the conversation shown in the window, as an sms: link that opens the same thread on the iPhone.
+    private static func messagesConversation(pid: pid_t) async -> Payload? {
+        let app = AXUIElementCreateApplication(pid)
+        var w: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &w) == .success
+                || AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute as CFString, &w) == .success,
+              let w, CFGetTypeID(w) == AXUIElementGetTypeID() else { return nil }
+        var t: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(w as! AXUIElement, kAXTitleAttribute as CFString, &t) == .success,
+              let title = (t as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return nil }
+        let safe = title.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        // Handles (number or Apple ID e-mail) of the chat whose participant, or chat name, matches the window title.
+        let script = """
+        tell application id "com.apple.MobileSMS"
+            repeat with c in chats
+                set ps to participants of c
+                set hit to false
+                if (count of ps) is 1 then
+                    if (name of item 1 of ps) is "\(safe)" or (handle of item 1 of ps) is "\(safe)" then set hit to true
+                else
+                    try
+                        if (name of c) is "\(safe)" then set hit to true
+                    end try
+                end if
+                if hit then
+                    set hs to {}
+                    repeat with p in ps
+                        set end of hs to (handle of p)
+                    end repeat
+                    set AppleScript's text item delimiters to ","
+                    return hs as text
+                end if
+            end repeat
+        end tell
+        return ""
+        """
+        let out: String? = await Task.detached {
+            var err: NSDictionary?
+            let r = NSAppleScript(source: script)?.executeAndReturnError(&err).stringValue
+            if let err { NSLog("Rem0use Messages lookup failed: \(err)") }
+            return r
+        }.value
+        guard let handles = out?.trimmingCharacters(in: .whitespacesAndNewlines), !handles.isEmpty else { return nil }
+        let list = handles.split(separator: ",").map { String($0) }
+        var allowed = CharacterSet.urlQueryAllowed; allowed.remove(charactersIn: "+&=,")
+        let url: String
+        if list.count == 1 {
+            url = "sms:" + (list[0].addingPercentEncoding(withAllowedCharacters: allowed) ?? list[0])
+        } else {
+            url = "sms://open?addresses=" + list.compactMap { $0.addingPercentEncoding(withAllowedCharacters: allowed) }.joined(separator: ",")
+        }
+        return Payload(kind: .url, value: url, title: title)
+    }
+
+    private static func spotifyTrack() async -> Payload? {
+        let script = "tell application id \"com.spotify.client\" to return (spotify url of current track) & linefeed & (name of current track) & \" – \" & (artist of current track)"
+        let out: String? = await Task.detached {
+            var err: NSDictionary?
+            return NSAppleScript(source: script)?.executeAndReturnError(&err).stringValue
+        }.value
+        guard let out else { return nil }
+        let parts = out.components(separatedBy: "\n")
+        let bits = parts[0].split(separator: ":")
+        guard bits.count == 3, bits[0] == "spotify" else { return nil }
+        return Payload(kind: .url, value: "https://open.spotify.com/\(bits[1])/\(bits[2])", title: parts.dropFirst().joined(separator: " "))
+    }
+
+    private static func payload(for text: String) -> Payload {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !t.contains(where: \.isWhitespace), let u = URL(string: t), ["http", "https"].contains(u.scheme) {
+            return Payload(kind: .url, value: t, title: "")
+        }
+        return Payload(kind: .text, value: text, title: "")
+    }
 
     @MainActor
-    private static func selection(pid: pid_t, copy: @MainActor () -> Void) async -> Payload {
+    private static func selection(pid: pid_t, copy: @MainActor (_ key: String) -> Void) async -> Payload {
         let pb = NSPasteboard.general
         let saved = pb.string(forType: .string)
         let before = pb.changeCount
         NSRunningApplication(processIdentifier: pid)?.activate()
         try? await Task.sleep(for: .milliseconds(250))
-        copy()
+        copy("c")
         try? await Task.sleep(for: .milliseconds(300))
-        guard pb.changeCount != before, let text = pb.string(forType: .string), !text.isEmpty else {
+        var copied = pb.string(forType: .string)
+        if copied?.isEmpty ?? true,
+           let files = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !files.isEmpty {
+            copied = files.map(\.lastPathComponent).joined(separator: "\n")   // Finder: names of the selected files
+        }
+        guard pb.changeCount != before, let text = copied, !text.isEmpty else {
             return Payload(kind: .nothing, value: "", title: "")
         }
         // Leave the Mac clipboard as it was.

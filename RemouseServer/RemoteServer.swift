@@ -149,7 +149,9 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
                 case .requestWindows: self.sendWindows()
                 case .sendToPhone(let pid, let bundleID):
                     Task {
-                        let r = await TransferService.collect(pid: pid, bundleID: bundleID) { self.injector.handle(.shortcut(key: "c", modifiers: [.command])) }
+                        let r = await TransferService.collect(pid: pid, bundleID: bundleID) { key in
+                            if key == "escape" { self.injector.handle(.key(.escape, modifiers: [])) } else { self.injector.handle(.shortcut(key: key, modifiers: [.command])) }
+                        }
                         self.send(.transfer(kind: r.kind, value: r.value, title: r.title))
                     }
                 case .showDesktop:
