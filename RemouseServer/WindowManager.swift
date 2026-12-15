@@ -239,6 +239,9 @@ enum WindowManager {
 /// The original settings are saved so they are restored even after a crash (at the next launch).
 enum DockHider {
     private static let key = "dockHiderSaved"
+    /// User option (menu bar checkbox): leave the Mac's Dock alone when off. On by default.
+    static let enabledKey = "hideMacDock"
+    static var enabled: Bool { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
 
     @discardableResult
     private static func run(_ args: [String], exe: String = "/usr/bin/defaults") -> String? {
@@ -293,6 +296,7 @@ enum DockHider {
     }
 
     static func hide() {
+        guard enabled else { return }
         cancelPendingRestart()
         DispatchQueue.global(qos: .utility).async {
             let d = UserDefaults.standard
