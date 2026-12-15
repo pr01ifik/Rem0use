@@ -86,6 +86,8 @@ enum ServerMessage: Codable {
     case appIcon(bundleID: String, png: Data)
     case windowList([WindowInfo])
     case transfer(kind: TransferKind, value: String, title: String)
+    /// Sent once after a successful PIN connection: the iPhone keeps it and is recognised from then on, no PIN needed.
+    case trust(token: String)
 }
 
 /// Multipeer Connectivity service type (<= 15 chars, a-z 0-9 -).

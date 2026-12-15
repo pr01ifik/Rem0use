@@ -33,11 +33,24 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
     private let myPeer = MCPeerID(displayName: UIDevice.current.name)
     private var browser: MCNearbyServiceBrowser?
     private var session: MCSession?
-    private var autoTried: Set<String> = []
     private let encoder = JSONEncoder()
 
     func startBrowsing() {
         guard browser == nil else { return }
+        restartBrowser()
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if case .connected = self.state { return }
+                self.restartBrowser()   // discovery may be stale after the background
+            }
+        }
+    }
+
+    private func restartBrowser() {
+        browser?.stopBrowsingForPeers()
+        browser?.delegate = nil
+        macs = []
         let b = MCNearbyServiceBrowser(peer: myPeer, serviceType: remouseServiceType)
         b.delegate = self
         b.startBrowsingForPeers()
@@ -52,7 +65,6 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
                 self.macs.removeAll { $0.peer == peerID }
                 self.macs.append(DiscoveredMac(peer: peerID))
                 self.macs.sort { $0.name < $1.name }
-                self.autoConnectIfPossible(DiscoveredMac(peer: peerID))
             }
         }
     }
@@ -61,7 +73,6 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 self.macs.removeAll { $0.peer == peerID }
-                self.autoTried.remove(peerID.displayName)
             }
         }
     }
@@ -72,10 +83,11 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
 
     // MARK: Connection
 
-    /// Same Apple ID as the Mac: the iCloud Keychain secret replaces the PIN. Tried once per sighting of a Mac.
-    private func autoConnectIfPossible(_ mac: DiscoveredMac) {
-        guard state == .idle, !autoTried.contains(mac.id), let secret = SharedSecret.read() else { return }
-        autoTried.insert(mac.id)
+    /// The Mac knows this iPhone (token from a previous PIN connection) or shares its Apple ID (iCloud Keychain).
+    func keychainSecret(for mac: DiscoveredMac) -> String? { TrustStore.token(for: mac.id) ?? SharedSecret.read() }
+
+    func connectWithKeychain(to mac: DiscoveredMac) {
+        guard let secret = keychainSecret(for: mac) else { return }
         connect(to: mac, pin: "", secret: secret)
     }
 
@@ -110,10 +122,14 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
             MainActor.assumeIsolated {
                 guard session === self.session else { return }
                 switch newState {
-                case .connected: self.state = .connected(peerID.displayName)
+                case .connected:
+                    self.state = .connected(peerID.displayName)
                 case .notConnected:
-                    if self.state == .connecting { self.fail(String(localized: "Refusé : code PIN incorrect ou Mac injoignable")) }
-                    else if case .connected = self.state { self.fail(String(localized: "Connexion perdue")) }
+                    if self.state == .connecting {
+                        self.fail(String(localized: "Refusé : code PIN incorrect ou Mac injoignable"))
+                    } else if case .connected = self.state {
+                        self.fail(String(localized: "Connexion perdue"))
+                    }
                 default: break
                 }
             }
@@ -140,6 +156,7 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
                 case .appList(let list): self.apps = list
                 case .windowList(let list): self.windows = list
                 case .transfer(let k, let v, let t): self.transfer = Transfer(kind: k, value: v, title: t)
+                case .trust(let token): if case .connected(let mac) = self.state { TrustStore.save(token, for: mac) }
                 case .appIcon(let id, let png): if let img = UIImage(data: png) { self.icons[id] = img }
                 default: break
                 }

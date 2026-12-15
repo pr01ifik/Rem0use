@@ -35,6 +35,9 @@ struct RemouseServerApp: App {
                     Button("Nouveau code") { server.regeneratePIN() }
                 }
 
+                if !server.keychainInfo.isEmpty {
+                    Text(server.keychainInfo).font(.caption).foregroundStyle(.secondary)
+                }
                 if let issue = server.autoConnectIssue {
                     Label(issue, systemImage: "icloud.slash").font(.caption).foregroundStyle(.orange)
                 }

@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import CryptoKit
 
 /// A random secret stored in the iCloud Keychain (synchronizable item).
 /// The Mac creates it; every device signed in with the same Apple ID receives it,
@@ -44,10 +45,45 @@ enum SharedSecret {
         return status == errSecSuccess ? secret : nil
     }
 
+    /// Short public fingerprint, to compare by eye what the Mac and the iPhone each hold.
+    static func fingerprint(_ s: String?) -> String {
+        guard let s else { return "—" }
+        return SHA256.hash(data: Data(s.utf8)).prefix(2).map { String(format: "%02x", $0) }.joined()
+    }
+
     /// Constant-time comparison.
     static func matches(_ a: String, _ b: String) -> Bool {
         let x = Array(a.utf8), y = Array(b.utf8)
         guard x.count == y.count else { return false }
         return zip(x, y).reduce(0) { $0 | ($1.0 ^ $1.1) } == 0
     }
+}
+
+/// iPhone side: the per-Mac token the Mac handed out after the first PIN connection (stays on this device only).
+enum TrustStore {
+    private static func query(_ mac: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: "app.rem0use.trusted-mac",
+         kSecAttrAccount as String: mac]
+    }
+
+    static func token(for mac: String) -> String? {
+        var q = query(mac)
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess,
+              let d = out as? Data, let s = String(data: d, encoding: .utf8) else { return nil }
+        return s
+    }
+
+    static func save(_ token: String, for mac: String) {
+        SecItemDelete(query(mac) as CFDictionary)
+        var q = query(mac)
+        q[kSecValueData as String] = Data(token.utf8)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(q as CFDictionary, nil)
+    }
+
+    static func forget(_ mac: String) { SecItemDelete(query(mac) as CFDictionary) }
 }

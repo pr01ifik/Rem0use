@@ -17,6 +17,7 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
     @Published var screenInfoText: String?
     /// Set when the iCloud Keychain secret could not be stored: only the PIN works then.
     @Published var autoConnectIssue: String?
+    @Published var keychainInfo = ""
     @Published var hasAccessibility = AXIsProcessTrusted()
     @Published var hasScreenRecording = CGPreflightScreenCaptureAccess()
 
@@ -24,6 +25,11 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
     private var advertiser: MCNearbyServiceAdvertiser?
     private var session: MCSession?
     private var accountSecret: String?
+    private var pendingTrust = false          // this session was opened with the PIN: hand the iPhone a token
+    private var trustedTokens: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "trustedTokens") ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "trustedTokens") }
+    }
     private var frameInFlight = false
     private var frameSentAt = Date.distantPast
     private let injector = InputInjector()
@@ -92,6 +98,7 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
         guard advertiser == nil else { return }
         accountSecret = SharedSecret.readOrCreate()   // synced to the iPhones of the same Apple ID
         NSLog("Rem0use: iCloud Keychain secret %@ (status %d)", accountSecret == nil ? "UNAVAILABLE" : "ready", SharedSecret.lastError)
+        keychainInfo = "Trousseau iCloud : empreinte \(SharedSecret.fingerprint(accountSecret))"
         if accountSecret == nil {
             autoConnectIssue = String(localized: "Trousseau iCloud indisponible (code \(SharedSecret.lastError)) : connexion automatique désactivée, utilise le PIN.")
         }
@@ -115,8 +122,17 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
         let ctx = context.flatMap { try? JSONDecoder().decode(InviteContext.self, from: $0) }
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
+                if self.accountSecret == nil { self.accountSecret = SharedSecret.readOrCreate() }   // keychain was locked at launch
                 let sameAccount = ctx?.secret.map { s in self.accountSecret.map { SharedSecret.matches(s, $0) } ?? false } ?? false
-                guard let ctx, sameAccount || ctx.pin == self.pin else { invitationHandler(false, nil); return }
+                let known = ctx?.secret.map { s in self.trustedTokens.contains { SharedSecret.matches(s, $0) } } ?? false
+                let pinOK = ctx?.pin == self.pin
+                self.keychainInfo = "Trousseau iCloud : empreinte \(SharedSecret.fingerprint(self.accountSecret))"
+                guard let ctx, sameAccount || known || pinOK else {
+                    self.autoConnectIssue = String(localized: "Invitation refusée : secret iPhone \(SharedSecret.fingerprint(ctx?.secret)) ≠ Mac \(SharedSecret.fingerprint(self.accountSecret)), PIN \(ctx?.pin.isEmpty == false ? "faux" : "absent")")
+                    invitationHandler(false, nil); return
+                }
+                self.autoConnectIssue = nil
+                self.pendingTrust = pinOK && !known && !sameAccount
                 self.session?.disconnect()
                 let s = MCSession(peer: self.myPeer, securityIdentity: nil, encryptionPreference: .required)
                 s.delegate = self
@@ -143,6 +159,15 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
                     self.pin = Self.randomPIN()     // single use: the next iPhone needs the new code
                     self.status = String(localized: "Connecté : \(peerID.displayName)")
                     self.injector.releaseAll()
+                    if self.pendingTrust {
+                        self.pendingTrust = false
+                        var bytes = [UInt8](repeating: 0, count: 32)
+                        if SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess {
+                            let token = bytes.map { String(format: "%02x", $0) }.joined()
+                            self.trustedTokens.append(token)
+                            self.send(.trust(token: token))
+                        }
+                    }
                 case .notConnected:
                     self.session = nil
                     self.clientName = nil

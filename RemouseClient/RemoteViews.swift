@@ -43,7 +43,10 @@ struct HostListView: View {
             .navigationTitle("Rem0use")
             // A fresh pad every time: the code changes on the Mac, so nothing is remembered.
             .sheet(item: $selected) { mac in
-                PinPadView(macName: mac.name) { pin in client.connect(to: mac, pin: pin) }
+                PinPadView(macName: mac.name,
+                           keychainAvailable: client.keychainSecret(for: mac) != nil,
+                           keychainSecret: client.keychainSecret(for: mac),
+                           onKeychain: { client.connectWithKeychain(to: mac) }) { pin in client.connect(to: mac, pin: pin) }
                     .presentationDetents([.large])
             }
         }
@@ -53,6 +56,9 @@ struct HostListView: View {
 /// Numeric keypad for the 6-digit code shown on the Mac. Connects as soon as 6 digits are entered.
 struct PinPadView: View {
     let macName: String
+    var keychainAvailable = false
+    var keychainSecret: String? = nil
+    var onKeychain: () -> Void = {}
     let onSubmit: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var digits = ""
@@ -66,6 +72,15 @@ struct PinPadView: View {
                 Text("Saisis le code affiché sur ton Mac").font(.subheadline).foregroundStyle(.secondary)
             }
             .padding(.top, 36)
+
+            if keychainAvailable {
+                Button { onKeychain(); dismiss() } label: {
+                    Label("Trousseau iCloud", systemImage: "icloud.and.arrow.down").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+                .padding(.horizontal, 24)
+                Text("Empreinte : \(SharedSecret.fingerprint(keychainSecret))").font(.caption2).foregroundStyle(.secondary)
+            }
 
             HStack(spacing: 16) {
                 ForEach(0..<6, id: \.self) { i in
