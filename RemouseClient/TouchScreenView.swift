@@ -67,7 +67,13 @@ struct TouchScreenSurface: UIViewRepresentable {
         return v
     }
 
-    func updateUIView(_ uiView: UIView, context: Context) { context.coordinator.parent = self }
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.parent = self
+        // Mouse mode: the hold only counts if the finger stays put, like the trackpad (otherwise a slow move would start a drag).
+        for case let g as UILongPressGestureRecognizer in uiView.gestureRecognizers ?? [] {
+            g.allowableMovement = mouseEffect ? 8 : .greatestFiniteMagnitude
+        }
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -124,13 +130,15 @@ struct TouchScreenSurface: UIViewRepresentable {
 
         @objc func tap(_ g: UITapGestureRecognizer) {
             guard let v = g.view else { return }
+            if parent.mouseEffect { haptic.impactOccurred(); parent.client.click(.left); parent.onInteract?(); return }
             haptic.impactOccurred(); clickAt(g.location(in: v), in: v, .left)
             parent.onInteract?()
         }
 
         @objc func doubleTap(_ g: UITapGestureRecognizer) {
             guard let v = g.view else { return }
-            haptic.impactOccurred(); place(g.location(in: v), in: v)
+            haptic.impactOccurred()
+            if !parent.mouseEffect { place(g.location(in: v), in: v) }
             parent.client.click(.left, count: 1)
             parent.client.click(.left, count: 2)
             parent.onDoubleTap?()
@@ -139,6 +147,7 @@ struct TouchScreenSurface: UIViewRepresentable {
 
         @objc func rightClick(_ g: UITapGestureRecognizer) {
             guard let v = g.view else { return }
+            if parent.mouseEffect { haptic.impactOccurred(intensity: 1); parent.client.click(.right); return }
             haptic.impactOccurred(intensity: 1); clickAt(g.location(in: v), in: v, .right)
         }
 
@@ -172,7 +181,7 @@ struct TouchScreenSurface: UIViewRepresentable {
 
         /// 3-finger drag = moves the window under the fingers (no need to reach its title bar).
         @objc func moveWindow(_ g: UIPanGestureRecognizer) {
-            guard let v = g.view else { return }
+            guard !parent.mouseEffect, let v = g.view else { return }
             let start = g.location(in: v)
             switch g.state {
             case .began:
@@ -204,6 +213,7 @@ struct TouchScreenSurface: UIViewRepresentable {
         private var lastSingle: CGPoint?
 
         func touchesUpdated(_ touches: [UITouch], in v: UIView) {
+            if parent.mouseEffect { if resizing { endResize(in: v) }; pinchTracking = false; return }   // mouse mode: no window gestures
             let live = touches.filter { $0.phase != .ended && $0.phase != .cancelled }
             if live.count == 1 { lastSingle = live[0].location(in: v) }
             guard live.count == 2 else {
@@ -268,8 +278,31 @@ struct TouchScreenSurface: UIViewRepresentable {
             }
         }
 
+        private var mouseDragLast = CGPoint.zero
+
+        /// Mouse mode: hold then drag = drag & drop with the pointer, exactly like the trackpad tab.
+        private func mouseDrag(_ g: UILongPressGestureRecognizer, _ v: UIView) {
+            let p = g.location(in: v)
+            switch g.state {
+            case .began:
+                dragging = true; mouseDragLast = p
+                haptic.impactOccurred(intensity: 1)
+                parent.onInteract?()
+                parent.client.send(.button(.left, down: true, clickCount: 1), reliable: true)
+            case .changed:
+                let d = CGPoint(x: p.x - mouseDragLast.x, y: p.y - mouseDragLast.y)
+                mouseDragLast = p
+                parent.client.send(.move(dx: Double(d.x * parent.sensitivity), dy: Double(d.y * parent.sensitivity)))
+            case .ended, .cancelled, .failed:
+                if dragging { parent.client.send(.button(.left, down: false, clickCount: 1), reliable: true); parent.onSelection?() }
+                dragging = false
+            default: break
+            }
+        }
+
         @objc func drag(_ g: UILongPressGestureRecognizer) {
             guard let v = g.view else { return }
+            if parent.mouseEffect { mouseDrag(g, v); return }
             let p = g.location(in: v)
             switch g.state {
             case .began:

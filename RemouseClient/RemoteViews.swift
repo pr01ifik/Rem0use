@@ -536,6 +536,7 @@ struct ScreenTab: View {
     @State private var showEdit = false
     @State private var typed = ""
     @AppStorage("screenDock") private var showDock = true
+    @AppStorage("hideMacDock") private var hideMacDock = true
     @State private var showLauncher = false
     @State private var launcherQuery = ""
     @AppStorage("favoriteApps") private var favoritesRaw = ""
@@ -571,6 +572,12 @@ struct ScreenTab: View {
                 controlIcon(mouseEffect ? "computermouse.fill" : "computermouse", on: mouseEffect)
             }
             .accessibilityLabel(mouseEffect ? "Effet souris activé" : "Effet souris désactivé")
+            Button {
+                hideMacDock.toggle()
+                client.send(.hideMacDock(hideMacDock), reliable: true)
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            } label: { controlIcon(hideMacDock ? "dock.arrow.down.rectangle" : "dock.arrow.up.rectangle", on: hideMacDock) }
+            .accessibilityLabel(hideMacDock ? "Dock du Mac masqué" : "Dock du Mac visible")
             if landscape {
                 Button {
                     showDock.toggle()
@@ -967,6 +974,7 @@ struct ScreenTab: View {
 
     private func start() {
         let p = Self.presets[min(quality, Self.presets.count - 1)]
+        client.send(.hideMacDock(hideMacDock), reliable: true)
         client.send(.startScreen(width: p.1, fps: p.2, quality: p.3))
     }
 }

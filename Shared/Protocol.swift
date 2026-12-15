@@ -59,6 +59,8 @@ enum ClientMessage: Codable {
     case keyState(key: String, down: Bool)
     case startScreen(width: Int, fps: Int, quality: Double)
     case stopScreen
+    /// Whether the Mac's Dock is hidden while the screen is shared (floating button of the Screen tab).
+    case hideMacDock(Bool)
     case requestApps
     case launchApp(bundleID: String)
     /// Acknowledges a screen frame: the Mac sends the next one only after this.

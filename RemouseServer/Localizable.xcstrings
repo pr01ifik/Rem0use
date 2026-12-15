@@ -93,29 +93,6 @@
         }
       }
     },
-    "Masquer le Dock du Mac pendant le partage d'écran": {
-      "extractionState": "manual",
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Masquer le Dock du Mac pendant le partage d'écran"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide the Mac's Dock while sharing the screen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocultar el Dock del Mac al compartir la pantalla"
-          }
-        }
-      }
-    },
     "Accessibilité requise (souris et clavier)": {
       "extractionState": "manual",
       "localizations": {

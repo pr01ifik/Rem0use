@@ -1,6 +1,52 @@
 {
   "sourceLanguage": "fr",
   "strings": {
+    "Dock du Mac masqué": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dock du Mac masqué"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac Dock hidden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dock del Mac oculto"
+          }
+        }
+      }
+    },
+    "Dock du Mac visible": {
+      "extractionState": "manual",
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dock du Mac visible"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac Dock visible"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dock del Mac visible"
+          }
+        }
+      }
+    },
     "Macs à proximité": {
       "extractionState": "manual",
       "localizations": {

@@ -187,6 +187,9 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
                     self.screenInfoText = nil
                     DockHider.restore()
                     Task { await self.screen.stop() }
+                case .hideMacDock(let on):
+                    UserDefaults.standard.set(on, forKey: DockHider.enabledKey)
+                    if self.screenInfoText != nil { on ? DockHider.hide() : DockHider.restore() }
                 case .frameAck: self.frameInFlight = false
                 case .requestWindows: self.sendWindows()
                 case .sendToPhone(let pid, let bundleID):

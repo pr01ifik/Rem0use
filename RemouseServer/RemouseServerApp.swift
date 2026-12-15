@@ -4,7 +4,6 @@ import AppKit
 @main
 struct RemouseServerApp: App {
     @StateObject private var server = RemoteServer.shared
-    @AppStorage(DockHider.enabledKey) private var hideDock = true
 
     var body: some Scene {
         MenuBarExtra("Rem0use", systemImage: server.clientName == nil ? "iphone.slash" : "iphone.radiowaves.left.and.right") {
@@ -35,13 +34,6 @@ struct RemouseServerApp: App {
                     Text(server.pin).font(.system(size: 28, weight: .semibold, design: .monospaced))
                     Button("Nouveau code") { server.regeneratePIN() }
                 }
-
-                Toggle("Masquer le Dock du Mac pendant le partage d'écran", isOn: $hideDock)
-                    .toggleStyle(.checkbox).font(.caption)
-                    .onChange(of: hideDock) { _, on in
-                        guard server.screenInfoText != nil else { return }
-                        if on { DockHider.hide() } else { DockHider.restore() }
-                    }
 
                 if let issue = server.autoConnectIssue {
                     Label(issue, systemImage: "icloud.slash").font(.caption).foregroundStyle(.orange)

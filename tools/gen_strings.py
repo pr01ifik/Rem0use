@@ -5,6 +5,8 @@ import json
 # key (French source) -> (English, Spanish)
 SHARED = {}
 CLIENT = {
+ "Dock du Mac masqué": ("Mac Dock hidden", "Dock del Mac oculto"),
+ "Dock du Mac visible": ("Mac Dock visible", "Dock del Mac visible"),
  "Macs à proximité": ("Nearby Macs", "Macs cercanos"),
  "Recherche…": ("Searching…", "Buscando…"),
  "Connexion…": ("Connecting…", "Conectando…"),
@@ -111,7 +113,6 @@ SERVER = {
  "Code à saisir sur l'iPhone": ("Code to enter on your iPhone", "Código para introducir en el iPhone"),
  "Code PIN à saisir sur l'iPhone": ("PIN code to enter on your iPhone", "Código PIN para introducir en el iPhone"),
  "Nouveau code": ("New code", "Nuevo código"),
- "Masquer le Dock du Mac pendant le partage d'écran": ("Hide the Mac's Dock while sharing the screen", "Ocultar el Dock del Mac al compartir la pantalla"),
  "Accessibilité requise (souris et clavier)": ("Accessibility required (mouse and keyboard)", "Accesibilidad necesaria (ratón y teclado)"),
  "Autoriser l'Accessibilité…": ("Allow Accessibility…", "Permitir Accesibilidad…"),
  "Enregistrement de l'écran requis": ("Screen Recording required", "Grabación de pantalla necesaria"),
