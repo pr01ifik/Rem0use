@@ -86,12 +86,28 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
     /// The Mac knows this iPhone (token from a previous PIN connection) or shares its Apple ID (iCloud Keychain).
     func keychainSecret(for mac: DiscoveredMac) -> String? { TrustStore.token(for: mac.id) ?? SharedSecret.read() }
 
-    func connectWithKeychain(to mac: DiscoveredMac) {
-        guard let secret = keychainSecret(for: mac) else { return }
-        connect(to: mac, pin: "", secret: secret)
+    /// Every secret that may open this Mac, best first: its per-Mac token, then the iCloud Keychain one.
+    /// A stale token must not hide a valid iCloud secret.
+    private func keychainCandidates(for mac: DiscoveredMac) -> [String] {
+        var out: [String] = []
+        for s in [TrustStore.token(for: mac.id), SharedSecret.read()] { if let s, !out.contains(s) { out.append(s) } }
+        return out
     }
 
-    func connect(to mac: DiscoveredMac, pin: String, secret: String? = nil) {
+    private var retryQueue: [String] = []
+    private var retryMac: DiscoveredMac?
+
+    func connectWithKeychain(to mac: DiscoveredMac) {
+        var list = keychainCandidates(for: mac)
+        guard !list.isEmpty else { return }
+        if list.count == 1 { list.append(list[0]) }   // Multipeer drops the odd invitation: try once more
+        let first = list.removeFirst()
+        retryQueue = list; retryMac = mac
+        connect(to: mac, pin: "", secret: first, keepRetries: true)
+    }
+
+    func connect(to mac: DiscoveredMac, pin: String, secret: String? = nil, keepRetries: Bool = false) {
+        if !keepRetries { retryQueue = []; retryMac = nil }
         disconnect()
         state = .connecting
         let s = MCSession(peer: myPeer, securityIdentity: nil, encryptionPreference: .required)
@@ -126,6 +142,14 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
                     self.state = .connected(peerID.displayName)
                 case .notConnected:
                     if self.state == .connecting {
+                        if !self.retryQueue.isEmpty, let mac = self.retryMac {
+                            let next = self.retryQueue.removeFirst()
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                                guard self.state == .connecting else { return }
+                                self.connect(to: mac, pin: "", secret: next, keepRetries: true)
+                            }
+                            return
+                        }
                         self.fail(String(localized: "Refusé : code PIN incorrect ou Mac injoignable"))
                     } else if case .connected = self.state {
                         self.fail(String(localized: "Connexion perdue"))
