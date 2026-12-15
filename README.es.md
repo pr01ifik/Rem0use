@@ -34,7 +34,7 @@
 | **Pantalla** | Vista en directo de la pantalla del Mac (720p, 1080p o Máx), como pantalla táctil: un toque actúa en el punto exacto tocado del Mac. Barra de ventana (cerrar, minimizar, maximizar, mitades, pantalla completa) arriba, ventanas abiertas y botón *Escritorio* abajo (vertical), acciones de copiar/pegar tras una selección. |
 | **Apps** | Lanzamiento de cualquier app, favoritas, lista de ventanas abiertas y acciones sobre ellas: traer al frente, maximizar, mitad izquierda o derecha, pantalla completa, minimizar, cerrar. |
 | **Teclado** | Entrada de texto, teclas especiales (⏎ ⌫ ⇥ ⎋, flechas) y atajos (⌘C, ⌘V, ⌘Tab…). |
-| **Mando** | Botón 🎮 en la parte superior: mando táctil a pantalla completa. Stick izquierdo = WASD o flechas, A/B/X/Y, L1/R1, Start/Select = teclas del teclado (dos disposiciones); stick derecho = ratón (cámara), L2/R2 = clic derecho/izquierdo. |
+| **Mando** | Botón 🎮 en la parte superior: mando táctil sencillo (sticks, A/B/X/Y) que envía teclas y clics. Un pequeño extra para salir del paso, no un mando de verdad. |
 | **Multimedia** | Reproducir/pausa, pista anterior/siguiente, volumen, silencio, brillo. |
 
 ### Gestos del trackpad

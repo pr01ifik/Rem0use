@@ -34,7 +34,7 @@
 | **Écran** | Affichage de l'écran du Mac en direct (720p, 1080p ou Max), en écran tactile : un toucher agit à l'endroit exact touché sur le Mac. Barre de fenêtre (fermer, réduire, agrandir, moitiés, plein écran) en haut, fenêtres ouvertes et bouton *Bureau* en bas (portrait), actions copier/coller après une sélection. |
 | **Apps** | Lancement de n'importe quelle app, favoris, liste des fenêtres ouvertes et actions associées : premier plan, agrandir, moitié gauche ou droite, plein écran, réduire, fermer. |
 | **Clavier** | Saisie de texte, touches spéciales (⏎ ⌫ ⇥ ⎋, flèches) et raccourcis (⌘C, ⌘V, ⌘Tab…). |
-| **Manette** | Bouton 🎮 en haut de l'écran : manette de jeu tactile plein écran. Stick gauche = ZQSD/WASD ou flèches, boutons A/B/X/Y, L1/R1, Start/Select = touches du clavier (deux dispositions) ; stick droit = souris (caméra), L2/R2 = clic droit/gauche. |
+| **Manette** | Bouton 🎮 en haut de l'écran : manette tactile simple (sticks, A/B/X/Y) qui envoie des touches clavier et des clics. Petit bonus pour dépanner, pas une vraie manette. |
 | **Média** | Lecture/pause, piste précédente/suivante, volume, muet, luminosité. |
 
 ### Gestes du trackpad
