@@ -17,7 +17,6 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
     @Published var screenInfoText: String?
     /// Set when the iCloud Keychain secret could not be stored: only the PIN works then.
     @Published var autoConnectIssue: String?
-    @Published var keychainInfo = ""
     @Published var hasAccessibility = AXIsProcessTrusted()
     @Published var hasScreenRecording = CGPreflightScreenCaptureAccess()
 
@@ -98,7 +97,6 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
         guard advertiser == nil else { return }
         accountSecret = SharedSecret.readOrCreate()   // synced to the iPhones of the same Apple ID
         NSLog("Rem0use: iCloud Keychain secret %@ (status %d)", accountSecret == nil ? "UNAVAILABLE" : "ready", SharedSecret.lastError)
-        keychainInfo = "Trousseau iCloud : empreinte \(SharedSecret.fingerprint(accountSecret))"
         if accountSecret == nil {
             autoConnectIssue = String(localized: "Trousseau iCloud indisponible (code \(SharedSecret.lastError)) : connexion automatique désactivée, utilise le PIN.")
         }
@@ -126,12 +124,7 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
                 let sameAccount = ctx?.secret.map { s in self.accountSecret.map { SharedSecret.matches(s, $0) } ?? false } ?? false
                 let known = ctx?.secret.map { s in self.trustedTokens.contains { SharedSecret.matches(s, $0) } } ?? false
                 let pinOK = ctx?.pin == self.pin
-                self.keychainInfo = "Trousseau iCloud : empreinte \(SharedSecret.fingerprint(self.accountSecret))"
-                guard let ctx, sameAccount || known || pinOK else {
-                    self.autoConnectIssue = String(localized: "Invitation refusée : secret iPhone \(SharedSecret.fingerprint(ctx?.secret)) ≠ Mac \(SharedSecret.fingerprint(self.accountSecret)), PIN \(ctx?.pin.isEmpty == false ? "faux" : "absent")")
-                    invitationHandler(false, nil); return
-                }
-                self.autoConnectIssue = nil
+                guard let ctx, sameAccount || known || pinOK else { invitationHandler(false, nil); return }
                 self.pendingTrust = pinOK && !known && !sameAccount
                 self.session?.disconnect()
                 let s = MCSession(peer: self.myPeer, securityIdentity: nil, encryptionPreference: .required)

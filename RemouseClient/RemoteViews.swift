@@ -45,7 +45,6 @@ struct HostListView: View {
             .sheet(item: $selected) { mac in
                 PinPadView(macName: mac.name,
                            keychainAvailable: client.keychainSecret(for: mac) != nil,
-                           keychainSecret: client.keychainSecret(for: mac),
                            onKeychain: { client.connectWithKeychain(to: mac) }) { pin in client.connect(to: mac, pin: pin) }
                     .presentationDetents([.large])
             }
@@ -57,7 +56,6 @@ struct HostListView: View {
 struct PinPadView: View {
     let macName: String
     var keychainAvailable = false
-    var keychainSecret: String? = nil
     var onKeychain: () -> Void = {}
     let onSubmit: (String) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -79,7 +77,6 @@ struct PinPadView: View {
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
                 .padding(.horizontal, 24)
-                Text("Empreinte : \(SharedSecret.fingerprint(keychainSecret))").font(.caption2).foregroundStyle(.secondary)
             }
 
             HStack(spacing: 16) {

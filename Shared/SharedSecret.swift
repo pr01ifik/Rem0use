@@ -1,6 +1,5 @@
 import Foundation
 import Security
-import CryptoKit
 
 /// A random secret stored in the iCloud Keychain (synchronizable item).
 /// The Mac creates it; every device signed in with the same Apple ID receives it,
@@ -43,12 +42,6 @@ enum SharedSecret {
         let status = SecItemAdd(q as CFDictionary, nil)
         lastError = status
         return status == errSecSuccess ? secret : nil
-    }
-
-    /// Short public fingerprint, to compare by eye what the Mac and the iPhone each hold.
-    static func fingerprint(_ s: String?) -> String {
-        guard let s else { return "—" }
-        return SHA256.hash(data: Data(s.utf8)).prefix(2).map { String(format: "%02x", $0) }.joined()
     }
 
     /// Constant-time comparison.
