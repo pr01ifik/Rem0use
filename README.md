@@ -17,6 +17,15 @@
   <img alt="Swift" src="https://img.shields.io/badge/Swift-SwiftUI-orange">
 </p>
 
+## Aperçu
+
+<table>
+<tr><td align="center"><img src="assets/screenshots/pair_fr.png" width="190" alt="Appairage par PIN"><br><sub><b>Appairage par PIN</b></sub></td><td align="center"><img src="assets/screenshots/pad_fr.png" width="190" alt="Trackpad"><br><sub><b>Trackpad</b></sub></td><td align="center"><img src="assets/screenshots/air_fr.png" width="190" alt="Air mouse (Wiimote)"><br><sub><b>Air mouse (Wiimote)</b></sub></td><td align="center"><img src="assets/screenshots/screen_fr.png" width="190" alt="Écran en direct"><br><sub><b>Écran en direct</b></sub></td></tr>
+<tr><td align="center"><img src="assets/screenshots/apps_fr.png" width="190" alt="Apps"><br><sub><b>Apps</b></sub></td><td align="center"><img src="assets/screenshots/keyboard_fr.png" width="190" alt="Clavier"><br><sub><b>Clavier</b></sub></td><td align="center"><img src="assets/screenshots/media_fr.png" width="190" alt="Média"><br><sub><b>Média</b></sub></td><td align="center"><img src="assets/screenshots/mac_fr.png" width="190" alt="Mac"><br><sub><b>Le Mac affiche le code PIN dans la barre de menus</b></sub></td></tr>
+</table>
+
+<p align="center"><i>Aperçu de l'interface (illustrations).</i></p>
+
 ## Fonctionnalités
 
 | Onglet | Ce que tu peux faire |

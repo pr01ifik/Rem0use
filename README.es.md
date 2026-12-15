@@ -17,6 +17,15 @@
   <img alt="Swift" src="https://img.shields.io/badge/Swift-SwiftUI-orange">
 </p>
 
+## Vista previa
+
+<table>
+<tr><td align="center"><img src="assets/screenshots/pair_es.png" width="190" alt="Emparejamiento por PIN"><br><sub><b>Emparejamiento por PIN</b></sub></td><td align="center"><img src="assets/screenshots/pad_es.png" width="190" alt="Trackpad"><br><sub><b>Trackpad</b></sub></td><td align="center"><img src="assets/screenshots/air_es.png" width="190" alt="Air mouse (Wiimote)"><br><sub><b>Air mouse (Wiimote)</b></sub></td><td align="center"><img src="assets/screenshots/screen_es.png" width="190" alt="Pantalla en directo"><br><sub><b>Pantalla en directo</b></sub></td></tr>
+<tr><td align="center"><img src="assets/screenshots/apps_es.png" width="190" alt="Apps"><br><sub><b>Apps</b></sub></td><td align="center"><img src="assets/screenshots/keyboard_es.png" width="190" alt="Teclado"><br><sub><b>Teclado</b></sub></td><td align="center"><img src="assets/screenshots/media_es.png" width="190" alt="Multimedia"><br><sub><b>Multimedia</b></sub></td><td align="center"><img src="assets/screenshots/mac_es.png" width="190" alt="Mac"><br><sub><b>El Mac muestra el PIN en su barra de menús</b></sub></td></tr>
+</table>
+
+<p align="center"><i>Vista previa de la interfaz (ilustraciones).</i></p>
+
 ## Funciones
 
 | Pestaña | Qué puedes hacer |

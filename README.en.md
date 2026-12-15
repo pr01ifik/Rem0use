@@ -17,6 +17,15 @@
   <img alt="Swift" src="https://img.shields.io/badge/Swift-SwiftUI-orange">
 </p>
 
+## Preview
+
+<table>
+<tr><td align="center"><img src="assets/screenshots/pair_en.png" width="190" alt="PIN pairing"><br><sub><b>PIN pairing</b></sub></td><td align="center"><img src="assets/screenshots/pad_en.png" width="190" alt="Trackpad"><br><sub><b>Trackpad</b></sub></td><td align="center"><img src="assets/screenshots/air_en.png" width="190" alt="Air mouse (Wiimote)"><br><sub><b>Air mouse (Wiimote)</b></sub></td><td align="center"><img src="assets/screenshots/screen_en.png" width="190" alt="Live screen"><br><sub><b>Live screen</b></sub></td></tr>
+<tr><td align="center"><img src="assets/screenshots/apps_en.png" width="190" alt="Apps"><br><sub><b>Apps</b></sub></td><td align="center"><img src="assets/screenshots/keyboard_en.png" width="190" alt="Keyboard"><br><sub><b>Keyboard</b></sub></td><td align="center"><img src="assets/screenshots/media_en.png" width="190" alt="Media"><br><sub><b>Media</b></sub></td><td align="center"><img src="assets/screenshots/mac_en.png" width="190" alt="Mac"><br><sub><b>The Mac shows the PIN in its menu bar</b></sub></td></tr>
+</table>
+
+<p align="center"><i>Interface preview (illustrations).</i></p>
+
 ## Features
 
 | Tab | What you can do |
