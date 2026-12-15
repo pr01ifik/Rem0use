@@ -56,7 +56,7 @@ In the *Screen* tab, the Mac image behaves like a touch screen: the finger posit
 | Tap | Click at the touched spot |
 | Double tap | Double click (then opens the keyboard) |
 | 2-finger tap | Right click |
-| 1-finger drag | Move the pointer, like a mouse |
+| 1-finger drag | Move the pointer, like a mouse (mouse button at the top right: when off, the drag scrolls) |
 | 2-finger drag | Scroll |
 | Long press, then drag | Drag and drop |
 

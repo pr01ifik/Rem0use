@@ -13,6 +13,8 @@ struct TouchScreenSurface: UIViewRepresentable {
     var fill: Bool
     var naturalScroll: Bool
     var sensitivity: Double = 1.6
+    /// true = 1-finger drag moves the pointer like a mouse; false = pure touch screen (1-finger drag scrolls).
+    var mouseEffect: Bool = true
     var onDoubleTap: (() -> Void)? = nil
     /// A text selection has probably just been made (double tap or end of a drag).
     var onSelection: (() -> Void)? = nil
@@ -105,6 +107,11 @@ struct TouchScreenSurface: UIViewRepresentable {
             if g.state == .began { parent.onInteract?() }
             let t = g.translation(in: v)
             g.setTranslation(.zero, in: v)
+            guard parent.mouseEffect else {
+                let s: Double = parent.naturalScroll ? 1 : -1
+                parent.client.send(.scroll(dx: Double(t.x) * s * 2, dy: Double(t.y) * s * 2))
+                return
+            }
             // Same pointer acceleration as the trackpad.
             let vel = g.velocity(in: v)
             let gain = parent.sensitivity * (1 + min(hypot(vel.x, vel.y) / 1500, 2.0))

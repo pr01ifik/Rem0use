@@ -56,7 +56,7 @@ En la pestaña *Pantalla*, la imagen del Mac se comporta como una pantalla táct
 | Toque | Clic en el punto tocado |
 | Doble toque | Doble clic (y abre el teclado) |
 | Toque con 2 dedos | Clic derecho |
-| Deslizar con 1 dedo | Mover el cursor, como un ratón |
+| Deslizar con 1 dedo | Mover el cursor, como un ratón (botón de ratón arriba a la derecha: desactivado, el deslizamiento desplaza) |
 | Deslizar con 2 dedos | Desplazamiento |
 | Pulsación larga y deslizar | Arrastrar y soltar |
 

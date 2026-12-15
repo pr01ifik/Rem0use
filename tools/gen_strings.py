@@ -73,6 +73,8 @@ CLIENT = {
  "Fenêtres": ("Windows", "Ventanas"),
  "Max": ("Max", "Máx."),
  "Bureau": ("Desktop", "Escritorio"),
+ "Effet souris activé": ("Mouse effect on", "Efecto ratón activado"),
+ "Effet souris désactivé": ("Mouse effect off", "Efecto ratón desactivado"),
  "Couper": ("Cut", "Cortar"),
  "Copier": ("Copy", "Copiar"),
  "Coller": ("Paste", "Pegar"),

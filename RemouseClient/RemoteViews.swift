@@ -468,6 +468,7 @@ struct ScreenTab: View {
     @AppStorage("screenPreset") private var quality = 1
     @AppStorage("screenFill2") private var fill = false
     @State private var typing = false
+    @AppStorage("screenMouse") private var mouseEffect = true
     @State private var selectedWin: String?
     @State private var showEdit = false
     @State private var editToken = 0
@@ -497,6 +498,10 @@ struct ScreenTab: View {
                     }
                 } label: { controlIcon("slider.horizontal.3") }
             }
+            Button { mouseEffect.toggle(); UIImpactFeedbackGenerator(style: .light).impactOccurred() } label: {
+                controlIcon(mouseEffect ? "computermouse.fill" : "computermouse", on: mouseEffect)
+            }
+            .accessibilityLabel(mouseEffect ? "Effet souris activé" : "Effet souris désactivé")
             if landscape { Button { showDesktop() } label: { controlIcon("menubar.dock.rectangle") } }
             Button { showEdit.toggle(); editToken += 1 } label: { controlIcon("doc.on.clipboard") }
             Button { typing.toggle() } label: { controlIcon(typing ? "keyboard.chevron.compact.down" : "keyboard") }
@@ -505,9 +510,9 @@ struct ScreenTab: View {
         .padding(.trailing, landscape ? max(safeInsets.right, safeInsets.top, 0) + 6 : 6)
     }
 
-    private func controlIcon(_ name: String) -> some View {
+    private func controlIcon(_ name: String, on: Bool = false) -> some View {
         Image(systemName: name).font(.footnote).frame(width: 34, height: 34)
-            .background(.black.opacity(0.4), in: Circle()).foregroundStyle(.white.opacity(0.9))
+            .background(on ? Color.accentColor.opacity(0.85) : Color.black.opacity(0.4), in: Circle()).foregroundStyle(.white.opacity(0.9))
     }
 
     var body: some View {
@@ -539,7 +544,7 @@ struct ScreenTab: View {
                     ProgressView("En attente de l'écran du Mac…").tint(.white).foregroundStyle(.white)
                 }
                 TouchScreenSurface(client: client, imageSize: client.screenImage?.size, fill: showsFill,
-                                   naturalScroll: naturalScroll, sensitivity: sensitivity, onDoubleTap: { typing = true },
+                                   naturalScroll: naturalScroll, sensitivity: sensitivity, mouseEffect: mouseEffect, onDoubleTap: { typing = true },
                                    onSelection: { revealEdit() }, onInteract: { showEdit = false })
                 KeyCapture(active: $typing, onText: { client.send(.text($0)) }, onDelete: { client.send(.key(.delete, modifiers: [])) },
                            onKey: { client.send(.key($0, modifiers: [])) })

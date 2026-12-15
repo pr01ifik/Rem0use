@@ -56,7 +56,7 @@ Dans l'onglet *Écran*, l'image du Mac se comporte comme un écran tactile : la 
 | Tap | Clic à l'endroit touché |
 | Double tap | Double-clic (puis ouverture du clavier) |
 | Tap à 2 doigts | Clic droit |
-| Glissement à 1 doigt | Déplacement du curseur, comme une souris |
+| Glissement à 1 doigt | Déplacement du curseur, comme une souris (bouton souris en haut à droite : désactivé = le glissement défile) |
 | Glissement à 2 doigts | Défilement |
 | Appui prolongé puis glissement | Glisser-déposer |
 
