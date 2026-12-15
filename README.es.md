@@ -31,7 +31,7 @@
 | Pestaña | Función |
 |---|---|
 | **Ratón** | Trackpad multitáctil, modo ratón sobre una mesa (acelerómetro, experimental) o air mouse estilo Wiimote (giroscopio). Clic izquierdo y derecho, desplazamiento, arrastrar y soltar. |
-| **Pantalla** | Vista en directo de la pantalla del Mac (720p, 1080p o Máx), como pantalla táctil: un toque actúa en el punto exacto tocado del Mac. Teclado y opciones también disponibles en horizontal. |
+| **Pantalla** | Vista en directo de la pantalla del Mac (720p, 1080p o Máx), como pantalla táctil: un toque actúa en el punto exacto tocado del Mac. Barra de ventana (cerrar, minimizar, maximizar, mitades, pantalla completa) arriba, ventanas abiertas y botón *Escritorio* abajo (vertical), acciones de copiar/pegar tras una selección. |
 | **Apps** | Lanzamiento de cualquier app, favoritas, lista de ventanas abiertas y acciones sobre ellas: traer al frente, maximizar, mitad izquierda o derecha, pantalla completa, minimizar, cerrar. |
 | **Teclado** | Entrada de texto, teclas especiales (⏎ ⌫ ⇥ ⎋, flechas) y atajos (⌘C, ⌘V, ⌘Tab…). |
 | **Multimedia** | Reproducir/pausa, pista anterior/siguiente, volumen, silencio, brillo. |
@@ -58,6 +58,8 @@ En la pestaña *Pantalla*, la imagen del Mac se comporta como una pantalla táct
 | Toque con 2 dedos | Clic derecho |
 | Deslizar con 1 o 2 dedos | Desplazamiento |
 | Pulsación larga y deslizar | Arrastrar y soltar |
+
+En vertical, una barra de ventana (botones cerrar / minimizar / maximizar, menú de mitad izquierda/derecha y pantalla completa) actúa sobre la ventana activa, y una fila inferior lista las ventanas abiertas: un toque la trae al frente. El botón *Escritorio* oculta todas las apps para mostrar el escritorio. Tras un doble toque o un arrastrar y soltar (selección de texto), aparece una barra *Cortar / Copiar / Pegar / Seleccionar todo* (⌘X ⌘C ⌘V ⌘A). En la pestaña *Ratón*, un doble toque o dos clics izquierdos rápidos abren el teclado del iPhone.
 
 En horizontal, la imagen ocupa toda la pantalla (opción *Llenar pantalla*), con los botones de opciones y teclado arriba a la derecha. Al abrir el teclado, la imagen se reduce para seguir visible por completo encima.
 

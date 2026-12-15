@@ -16,6 +16,8 @@ struct WindowInfo: Codable, Identifiable, Hashable {
     let bundleID: String
     let title: String
     let minimized: Bool
+    /// The window that currently has keyboard focus on the Mac.
+    var focused: Bool = false
 }
 
 enum WindowAction: String, Codable { case focus, close, minimize, maximize, fullscreen, tileLeft, tileRight }
@@ -54,6 +56,8 @@ enum ClientMessage: Codable {
     /// Acknowledges a screen frame: the Mac sends the next one only after this.
     case frameAck
     case requestWindows
+    /// Hides every app so the Mac desktop is visible.
+    case showDesktop
     case windowAction(id: String, pid: Int32, action: WindowAction)
 }
 

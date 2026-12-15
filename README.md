@@ -31,7 +31,7 @@
 | Onglet | Fonction |
 |---|---|
 | **Souris** | Trackpad multitouch, souris posée sur une table (accéléromètre, expérimental) ou air mouse façon Wiimote (gyroscope). Clic gauche et droit, défilement, glisser-déposer. |
-| **Écran** | Affichage de l'écran du Mac en direct (720p, 1080p ou Max), en écran tactile : un toucher agit à l'endroit exact touché sur le Mac. Clavier et options accessibles aussi en paysage. |
+| **Écran** | Affichage de l'écran du Mac en direct (720p, 1080p ou Max), en écran tactile : un toucher agit à l'endroit exact touché sur le Mac. Barre de fenêtre (fermer, réduire, agrandir, moitiés, plein écran) en haut, fenêtres ouvertes et bouton *Bureau* en bas (portrait), actions copier/coller après une sélection. |
 | **Apps** | Lancement de n'importe quelle app, favoris, liste des fenêtres ouvertes et actions associées : premier plan, agrandir, moitié gauche ou droite, plein écran, réduire, fermer. |
 | **Clavier** | Saisie de texte, touches spéciales (⏎ ⌫ ⇥ ⎋, flèches) et raccourcis (⌘C, ⌘V, ⌘Tab…). |
 | **Média** | Lecture/pause, piste précédente/suivante, volume, muet, luminosité. |
@@ -58,6 +58,8 @@ Dans l'onglet *Écran*, l'image du Mac se comporte comme un écran tactile : la 
 | Tap à 2 doigts | Clic droit |
 | Glissement à 1 ou 2 doigts | Défilement |
 | Appui prolongé puis glissement | Glisser-déposer |
+
+En portrait, une barre de fenêtre (pastilles fermer / réduire / agrandir, menu moitié gauche/droite et plein écran) agit sur la fenêtre active, et une rangée en bas liste les fenêtres ouvertes : un tap la met au premier plan. Le bouton *Bureau* masque toutes les apps pour afficher le bureau. Après un double tap ou un glisser-déposer (sélection de texte), une barre *Couper / Copier / Coller / Tout sélectionner* apparaît (⌘X ⌘C ⌘V ⌘A). Dans l'onglet *Souris*, un double tap ou deux clics gauches rapprochés ouvrent le clavier de l'iPhone.
 
 En paysage, l'image occupe tout l'écran (option *Remplir l'écran*), avec les boutons d'options et de clavier en haut à droite. Quand le clavier s'ouvre, l'image se réduit pour rester entièrement visible au-dessus.
 

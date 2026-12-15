@@ -12,6 +12,10 @@ struct TouchScreenSurface: UIViewRepresentable {
     var fill: Bool
     var naturalScroll: Bool
     var onDoubleTap: (() -> Void)? = nil
+    /// A text selection has probably just been made (double tap or end of a drag).
+    var onSelection: (() -> Void)? = nil
+    /// Any other touch interaction (click, scroll): hides selection actions.
+    var onInteract: (() -> Void)? = nil
 
     func makeUIView(context: Context) -> UIView {
         let v = UIView()
@@ -74,6 +78,7 @@ struct TouchScreenSurface: UIViewRepresentable {
         @objc func tap(_ g: UITapGestureRecognizer) {
             guard let v = g.view else { return }
             haptic.impactOccurred(); place(g.location(in: v), in: v); parent.client.click(.left)
+            parent.onInteract?()
         }
 
         @objc func doubleTap(_ g: UITapGestureRecognizer) {
@@ -82,6 +87,7 @@ struct TouchScreenSurface: UIViewRepresentable {
             parent.client.click(.left, count: 1)
             parent.client.click(.left, count: 2)
             parent.onDoubleTap?()
+            parent.onSelection?()
         }
 
         @objc func rightClick(_ g: UITapGestureRecognizer) {
@@ -91,6 +97,7 @@ struct TouchScreenSurface: UIViewRepresentable {
 
         @objc func scroll(_ g: UIPanGestureRecognizer) {
             guard !dragging, let v = g.view else { return }
+            if g.state == .began { parent.onInteract?() }
             let t = g.translation(in: v)
             g.setTranslation(.zero, in: v)
             let s: Double = parent.naturalScroll ? 1 : -1
@@ -112,6 +119,7 @@ struct TouchScreenSurface: UIViewRepresentable {
                 if dragging {
                     place(p, in: v)
                     parent.client.send(.button(.left, down: false, clickCount: 1))
+                    parent.onSelection?()
                 }
                 dragging = false
             default: break

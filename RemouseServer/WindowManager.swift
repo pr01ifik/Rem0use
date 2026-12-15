@@ -48,11 +48,19 @@ enum WindowManager {
         guard AXIsProcessTrusted() else { return [] }
         let me = ProcessInfo.processInfo.processIdentifier
         var result: [WindowInfo] = []
+        let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
         for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular && app.processIdentifier != me {
+            var focusedWindow: CFTypeRef?
+            if app.processIdentifier == frontPID {
+                let ax = AXUIElementCreateApplication(app.processIdentifier)
+                AXUIElementSetMessagingTimeout(ax, 0.4)
+                focusedWindow = value(ax, kAXFocusedWindowAttribute) ?? value(ax, kAXMainWindowAttribute)
+            }
             for w in windows(pid: app.processIdentifier) {
                 result.append(WindowInfo(id: signature(pid: app.processIdentifier, w), pid: app.processIdentifier,
                                          app: app.localizedName ?? "", bundleID: app.bundleIdentifier ?? "",
-                                         title: string(w, kAXTitleAttribute) ?? "", minimized: bool(w, kAXMinimizedAttribute)))
+                                         title: string(w, kAXTitleAttribute) ?? "", minimized: bool(w, kAXMinimizedAttribute),
+                                         focused: focusedWindow.map { CFEqual($0, w) } ?? false))
             }
         }
         return result

@@ -147,6 +147,10 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
                 case .stopScreen: Task { await self.screen.stop() }
                 case .frameAck: self.frameInFlight = false
                 case .requestWindows: self.sendWindows()
+                case .showDesktop:
+                    let me = ProcessInfo.processInfo.processIdentifier
+                    for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular && app.processIdentifier != me && app.bundleIdentifier != "com.apple.finder" { app.hide() }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.sendWindows() }
                 case .windowAction(let id, let pid, let action):
                     DispatchQueue.global(qos: .userInitiated).async { WindowManager.perform(action, id: id, pid: pid) }
                 case .requestApps: self.sendApps()

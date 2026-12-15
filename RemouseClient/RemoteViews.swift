@@ -161,6 +161,9 @@ struct PointerTab: View {
     @State private var motion = MotionPointer()
     @State private var pressed = Set<MouseButton>()
     @State private var quietUntil = Date.distantPast
+    @State private var typing = false
+    @State private var lastLeftClick = Date.distantPast
+    @State private var leftRun = 0
     private let haptic = UIImpactFeedbackGenerator(style: .medium)
 
     var body: some View {
@@ -182,7 +185,8 @@ struct PointerTab: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 24).fill(.quaternary)
                 if mode == 0 {
-                    TrackpadSurface(client: client, sensitivity: sensitivity, naturalScroll: naturalScroll)
+                    TrackpadSurface(client: client, sensitivity: sensitivity, naturalScroll: naturalScroll,
+                                    onDoubleTap: { typing = true })
                         .clipShape(RoundedRectangle(cornerRadius: 24))
                     Text("1 doigt : déplacer · tap : clic\n2 doigts : défiler · tap 2 doigts : clic droit\nMaintenir puis glisser : déplacer-déposer")
                         .font(.footnote).multilineTextAlignment(.center)
@@ -191,6 +195,17 @@ struct PointerTab: View {
                     airPad
                 }
             }
+            .overlay(alignment: .topTrailing) {
+                Button { typing.toggle() } label: {
+                    Image(systemName: typing ? "keyboard.chevron.compact.down" : "keyboard").font(.footnote).padding(8)
+                        .background(.black.opacity(0.35), in: Circle()).foregroundStyle(.white.opacity(0.85))
+                }
+                .padding(8)
+            }
+
+            KeyCapture(active: $typing, onText: { client.send(.text($0)) }, onDelete: { client.send(.key(.delete, modifiers: [])) },
+                       onKey: { client.send(.key($0, modifiers: [])) })
+                .frame(width: 1, height: 1).opacity(0.01).allowsHitTesting(false)
 
             DisclosureGroup("Réglages", isExpanded: $showSettings) {
                 VStack {
@@ -278,13 +293,20 @@ struct PointerTab: View {
                         pressed.insert(b); haptic.impactOccurred()
                         // Tapping a button jolts the phone: freeze the pointer briefly (not in Wiimote mode, where it's absolute anyway).
                         if mode == 1 { quietUntil = Date().addingTimeInterval(0.15) }
-                        client.send(.button(b, down: true, clickCount: 1))
+                        // Repeated left clicks in quick succession count as a double click, and bring up the keyboard
+                        // (a repeated click on a text field usually means the user wants to type).
+                        if b == .left {
+                            leftRun = Date().timeIntervalSince(lastLeftClick) < 0.5 ? leftRun + 1 : 1
+                            lastLeftClick = Date()
+                            if leftRun >= 2 { typing = true }
+                        }
+                        client.send(.button(b, down: true, clickCount: b == .left ? max(leftRun, 1) : 1))
                     }
                 }
                 .onEnded { _ in
                     pressed.remove(b)
                     if mode == 1 { quietUntil = Date().addingTimeInterval(0.15) }
-                    client.send(.button(b, down: false, clickCount: 1))
+                    client.send(.button(b, down: false, clickCount: b == .left ? max(leftRun, 1) : 1))
                 })
     }
 
@@ -446,6 +468,9 @@ struct ScreenTab: View {
     @AppStorage("screenPreset") private var quality = 1
     @AppStorage("screenFill2") private var fill = false
     @State private var typing = false
+    @State private var selectedWin: String?
+    @State private var showEdit = false
+    @State private var editToken = 0
     @AppStorage("sensitivity") private var sensitivity = 1.6
     @AppStorage("naturalScroll") private var naturalScroll = true
     @Environment(\.verticalSizeClass) private var vsc
@@ -472,6 +497,8 @@ struct ScreenTab: View {
                     }
                 } label: { controlIcon("slider.horizontal.3") }
             }
+            if landscape { Button { showDesktop() } label: { controlIcon("menubar.dock.rectangle") } }
+            Button { showEdit.toggle(); editToken += 1 } label: { controlIcon("doc.on.clipboard") }
             Button { typing.toggle() } label: { controlIcon(typing ? "keyboard.chevron.compact.down" : "keyboard") }
         }
         .padding(.top, 6)
@@ -490,6 +517,7 @@ struct ScreenTab: View {
                     ForEach(Self.presets.indices, id: \.self) { Text(LocalizedStringKey(Self.presets[$0].0)).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                windowBar
             }
 
             ZStack {
@@ -511,15 +539,21 @@ struct ScreenTab: View {
                     ProgressView("En attente de l'écran du Mac…").tint(.white).foregroundStyle(.white)
                 }
                 TouchScreenSurface(client: client, imageSize: client.screenImage?.size, fill: showsFill,
-                                   naturalScroll: naturalScroll, onDoubleTap: { typing = true })
+                                   naturalScroll: naturalScroll, onDoubleTap: { typing = true },
+                                   onSelection: { revealEdit() }, onInteract: { showEdit = false })
                 KeyCapture(active: $typing, onText: { client.send(.text($0)) }, onDelete: { client.send(.key(.delete, modifiers: [])) },
                            onKey: { client.send(.key($0, modifiers: [])) })
                     .frame(width: 1, height: 1).opacity(0.01).allowsHitTesting(false)
             }
             .overlay(alignment: .topTrailing) { controls }
-            if !landscape {
-                Text("Touchez l'image : l'action a lieu à cet endroit sur le Mac.").font(.caption2).foregroundStyle(.secondary)
+            .overlay(alignment: .bottom) { if showEdit { editBar.padding(.bottom, 10).transition(.move(edge: .bottom).combined(with: .opacity)) } }
+            .animation(.easeOut(duration: 0.2), value: showEdit)
+            .task(id: editToken) {
+                guard showEdit else { return }
+                try? await Task.sleep(for: .seconds(8))
+                if !Task.isCancelled { showEdit = false }
             }
+            if !landscape { openWindows }
         }
         .padding(landscape ? 0 : 16)
         .background(landscape ? Color.black : Color.clear)
@@ -530,6 +564,139 @@ struct ScreenTab: View {
         .onChange(of: quality) { _, _ in start() }
         .onChange(of: active) { _, on in on ? start() : client.send(.stopScreen) }
         .onAppear { if active { start() } }
+        .task(id: active && !landscape) {
+            guard active, !landscape else { return }
+            if client.icons.isEmpty { client.send(.requestApps) }
+            while !Task.isCancelled {
+                client.send(.requestWindows)
+                try? await Task.sleep(for: .seconds(2.5))
+            }
+        }
+    }
+
+    // MARK: Window bar (top) · open windows (bottom) · copy/paste
+
+    private var currentWindow: WindowInfo? {
+        client.windows.first { $0.id == selectedWin } ?? client.windows.first { $0.focused } ?? client.windows.first
+    }
+
+    private func act(_ w: WindowInfo, _ action: WindowAction) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        client.send(.windowAction(id: w.id, pid: w.pid, action: action))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { client.send(.requestWindows) }
+    }
+
+    private func light(_ color: Color, _ symbol: String, _ label: LocalizedStringKey, _ action: WindowAction) -> some View {
+        Button { if let w = currentWindow { act(w, action) } } label: {
+            Image(systemName: symbol).font(.system(size: 9, weight: .black)).foregroundStyle(.black.opacity(0.55))
+                .frame(width: 22, height: 22).background(color, in: Circle())
+                .frame(width: 36, height: 36).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(label)
+    }
+
+    private var windowBar: some View {
+        let w = currentWindow
+        return HStack(spacing: 0) {
+            light(.red, "xmark", "Fermer la fenêtre", .close)
+            light(.yellow, "minus", "Réduire", .minimize)
+            light(.green, "arrow.up.left.and.arrow.down.right", "Agrandir", .maximize)
+            HStack(spacing: 6) {
+                if let w, let icon = client.icons[w.bundleID] { Image(uiImage: icon).resizable().scaledToFit().frame(width: 18, height: 18) }
+                Text(w.map { $0.title.isEmpty ? $0.app : $0.title } ?? String(localized: "Aucune fenêtre ouverte"))
+                    .font(.footnote).lineLimit(1).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading)
+            Menu {
+                if let w {
+                    Button { act(w, .focus) } label: { Label("Mettre au premier plan", systemImage: "macwindow") }
+                    Button { act(w, .tileLeft) } label: { Label("Moitié gauche", systemImage: "rectangle.lefthalf.inset.filled") }
+                    Button { act(w, .tileRight) } label: { Label("Moitié droite", systemImage: "rectangle.righthalf.inset.filled") }
+                    Button { act(w, .fullscreen) } label: { Label("Plein écran", systemImage: "arrow.up.left.and.arrow.down.right.square") }
+                }
+            } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(width: 36, height: 36) }
+            .disabled(w == nil)
+        }
+        .padding(.horizontal, 6)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var openWindows: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                Button { showDesktop() } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: "menubar.dock.rectangle").font(.title3).frame(width: 44, height: 44)
+                            .background(.tertiary, in: RoundedRectangle(cornerRadius: 10))
+                        Text("Bureau").font(.system(size: 9)).foregroundStyle(.secondary)
+                    }.padding(4)
+                }
+                .buttonStyle(.plain)
+                ForEach(client.windows) { w in
+                    let selected = w.id == currentWindow?.id
+                    Button {
+                        selectedWin = w.id
+                        act(w, .focus)
+                    } label: {
+                        VStack(spacing: 3) {
+                            Group {
+                                if let icon = client.icons[w.bundleID] { Image(uiImage: icon).resizable().scaledToFit() }
+                                else { RoundedRectangle(cornerRadius: 10).fill(.quaternary) }
+                            }
+                            .frame(width: 44, height: 44).opacity(w.minimized ? 0.45 : 1)
+                            Circle().fill(selected ? Color.accentColor : .clear).frame(width: 5, height: 5)
+                        }
+                        .padding(4)
+                        .background(selected ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(w.title.isEmpty ? w.app : "\(w.app) – \(w.title)")
+                }
+                if client.windows.isEmpty { Text("Aucune fenêtre ouverte").font(.footnote).foregroundStyle(.secondary).padding(.vertical, 18) }
+            }
+            .padding(.horizontal, 4)
+        }
+        .frame(height: 68)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func showDesktop() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        client.send(.showDesktop)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { client.send(.requestWindows) }
+    }
+
+    private func revealEdit() {
+        showEdit = true
+        editToken += 1
+    }
+
+    private func edit(_ symbol: String, _ title: LocalizedStringKey, _ key: String) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            client.send(.shortcut(key: key, modifiers: [.command]))
+            editToken += 1
+        } label: {
+            VStack(spacing: 2) {
+                Image(systemName: symbol).font(.body)
+                Text(title).font(.caption2)
+            }
+            .frame(minWidth: 56).padding(.vertical, 6)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Cut / copy / paste / select all, sent to the Mac as ⌘X ⌘C ⌘V ⌘A.
+    private var editBar: some View {
+        HStack(spacing: 2) {
+            edit("scissors", "Couper", "x")
+            edit("doc.on.doc", "Copier", "c")
+            edit("doc.on.clipboard", "Coller", "v")
+            edit("character.textbox", "Tout sélectionner", "a")
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 8)
+        .background(.black.opacity(0.78), in: Capsule())
     }
 
     private func start() {
