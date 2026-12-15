@@ -70,11 +70,21 @@ enum WindowManager {
 
     static func perform(_ action: WindowAction, id: String, pid: pid_t) {
         guard AXIsProcessTrusted() else { return }
+        if action == .hideApp || action == .quitApp || action == .forceQuitApp {
+            guard pid != ProcessInfo.processInfo.processIdentifier, let app = NSRunningApplication(processIdentifier: pid) else { return }
+            switch action {
+            case .hideApp: app.hide()
+            case .quitApp: app.terminate()
+            default: app.forceTerminate()
+            }
+            return
+        }
         let all = windows(pid: pid)
         let title = id.split(separator: "|", omittingEmptySubsequences: false).dropFirst().first.map(String.init)
         guard let w = all.first(where: { signature(pid: pid, $0) == id }) ?? all.first(where: { string($0, kAXTitleAttribute) == title }) else { return }
 
         switch action {
+        case .hideApp, .quitApp, .forceQuitApp: break
         case .focus:
             AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, false as CFBoolean)
             NSRunningApplication(processIdentifier: pid)?.activate()

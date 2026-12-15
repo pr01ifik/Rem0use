@@ -20,7 +20,11 @@ struct WindowInfo: Codable, Identifiable, Hashable {
     var focused: Bool = false
 }
 
-enum WindowAction: String, Codable { case focus, close, minimize, maximize, fullscreen, tileLeft, tileRight }
+enum WindowAction: String, Codable {
+    case focus, close, minimize, maximize, fullscreen, tileLeft, tileRight
+    /// App-level actions (the whole app, not one window).
+    case hideApp, quitApp, forceQuitApp
+}
 
 enum MouseButton: String, Codable { case left, right }
 

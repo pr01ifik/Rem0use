@@ -618,6 +618,9 @@ struct ScreenTab: View {
                     Button { act(w, .tileLeft) } label: { Label("Moitié gauche", systemImage: "rectangle.lefthalf.inset.filled") }
                     Button { act(w, .tileRight) } label: { Label("Moitié droite", systemImage: "rectangle.righthalf.inset.filled") }
                     Button { act(w, .fullscreen) } label: { Label("Plein écran", systemImage: "arrow.up.left.and.arrow.down.right.square") }
+                    Button { act(w, .hideApp) } label: { Label("Masquer l'app", systemImage: "eye.slash") }
+                    Button(role: .destructive) { act(w, .quitApp) } label: { Label("Quitter l'app", systemImage: "power") }
+                    Button(role: .destructive) { act(w, .forceQuitApp) } label: { Label("Forcer à quitter", systemImage: "exclamationmark.octagon") }
                 }
             } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(width: 36, height: 36) }
             .disabled(w == nil)
@@ -655,6 +658,18 @@ struct ScreenTab: View {
                         .background(selected ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 12))
                     }
                     .buttonStyle(.plain)
+                    .contextMenu {
+                        Button { selectedWin = w.id; act(w, .focus) } label: { Label("Mettre au premier plan", systemImage: "macwindow") }
+                        Button { act(w, .maximize) } label: { Label("Agrandir", systemImage: "arrow.up.left.and.arrow.down.right") }
+                        Button { act(w, .tileLeft) } label: { Label("Moitié gauche", systemImage: "rectangle.lefthalf.inset.filled") }
+                        Button { act(w, .tileRight) } label: { Label("Moitié droite", systemImage: "rectangle.righthalf.inset.filled") }
+                        Button { act(w, .fullscreen) } label: { Label("Plein écran", systemImage: "arrow.up.left.and.arrow.down.right.square") }
+                        Button { act(w, .minimize) } label: { Label("Réduire", systemImage: "minus.rectangle") }
+                        Button { act(w, .hideApp) } label: { Label("Masquer l'app", systemImage: "eye.slash") }
+                        Button(role: .destructive) { act(w, .close) } label: { Label("Fermer la fenêtre", systemImage: "xmark.circle") }
+                        Button(role: .destructive) { act(w, .quitApp) } label: { Label("Quitter l'app", systemImage: "power") }
+                        Button(role: .destructive) { act(w, .forceQuitApp) } label: { Label("Forcer à quitter", systemImage: "exclamationmark.octagon") }
+                    }
                     .accessibilityLabel(w.title.isEmpty ? w.app : "\(w.app) – \(w.title)")
                 }
                 if client.windows.isEmpty { Text("Aucune fenêtre ouverte").font(.footnote).foregroundStyle(.secondary).padding(.vertical, 18) }
@@ -782,7 +797,10 @@ struct AppsTab: View {
                             Button { act(w, .tileRight) } label: { Label("Moitié droite", systemImage: "rectangle.righthalf.inset.filled") }
                             Button { act(w, .fullscreen) } label: { Label("Plein écran", systemImage: "arrow.up.left.and.arrow.down.right.square") }
                             Button { act(w, .minimize) } label: { Label("Réduire", systemImage: "minus.rectangle") }
+                            Button { act(w, .hideApp) } label: { Label("Masquer l'app", systemImage: "eye.slash") }
                             Button(role: .destructive) { act(w, .close) } label: { Label("Fermer la fenêtre", systemImage: "xmark.circle") }
+                            Button(role: .destructive) { act(w, .quitApp) } label: { Label("Quitter l'app", systemImage: "power") }
+                            Button(role: .destructive) { act(w, .forceQuitApp) } label: { Label("Forcer à quitter", systemImage: "exclamationmark.octagon") }
                         } label: { Image(systemName: "ellipsis.circle").font(.title3) }
                     }
                     .contentShape(Rectangle())
