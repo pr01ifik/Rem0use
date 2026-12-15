@@ -251,7 +251,49 @@ enum DockHider {
         return String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Restarting the Dock makes it pop up over a full-screen app (a YouTube video, say), so while one is in front
+    /// the settings are restored right away but the restart waits until the Mac leaves that Space.
+    private static var pendingRestart: NSObjectProtocol?
+
+    private static func cancelPendingRestart() {
+        DispatchQueue.main.async {
+            if let o = pendingRestart { NSWorkspace.shared.notificationCenter.removeObserver(o); pendingRestart = nil }
+        }
+    }
+
+    /// True when the frontmost app has a window covering the whole display, menu bar included (native full screen).
+    private static func frontmostIsFullScreen() -> Bool {
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        else { return false }
+        let screen = CGDisplayBounds(CGMainDisplayID())
+        return list.contains { w in
+            guard (w[kCGWindowOwnerPID as String] as? Int32) == pid, (w[kCGWindowLayer as String] as? Int) == 0,
+                  let b = w[kCGWindowBounds as String] as? [String: CGFloat],
+                  let r = CGRect(dictionaryRepresentation: b as CFDictionary) else { return false }
+            return r.minY <= screen.minY + 1 && r.width >= screen.width - 1 && r.height >= screen.height - 1
+        }
+    }
+
+    private static func restartDock() {
+        run(["Dock"], exe: "/usr/bin/killall")
+    }
+
+    private static func restartDockWhenSafe() {
+        DispatchQueue.main.async {
+            if let o = pendingRestart { NSWorkspace.shared.notificationCenter.removeObserver(o); pendingRestart = nil }
+            guard frontmostIsFullScreen() else { DispatchQueue.global(qos: .utility).async { restartDock() }; return }
+            pendingRestart = NSWorkspace.shared.notificationCenter.addObserver(
+                forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in
+                    guard !frontmostIsFullScreen() else { return }
+                    if let o = pendingRestart { NSWorkspace.shared.notificationCenter.removeObserver(o); pendingRestart = nil }
+                    DispatchQueue.global(qos: .utility).async { restartDock() }
+                }
+        }
+    }
+
     static func hide() {
+        cancelPendingRestart()
         DispatchQueue.global(qos: .utility).async {
             let d = UserDefaults.standard
             guard d.dictionary(forKey: key) == nil else { return }   // already hidden by us
@@ -271,8 +313,8 @@ enum DockHider {
             else { run(["delete", "com.apple.dock", "autohide"]) }
             if let v = saved["delay"], !v.isEmpty { run(["write", "com.apple.dock", "autohide-delay", "-float", v]) }
             else { run(["delete", "com.apple.dock", "autohide-delay"]) }
-            run(["Dock"], exe: "/usr/bin/killall")
             d.removeObject(forKey: key)
+            if sync { restartDock() } else { restartDockWhenSafe() }
         }
         if sync { work() } else { DispatchQueue.global(qos: .utility).async(execute: work) }
     }
