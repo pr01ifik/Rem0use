@@ -68,7 +68,13 @@ enum ClientMessage: Codable {
     case showDesktop
     /// Asks the Mac for what an app is showing (browser URL or selected text) to open it on the iPhone.
     case sendToPhone(pid: Int32, bundleID: String)
+    /// Hide / quit / force-quit an app by bundle id (dock long-press menu).
+    case appAction(bundleID: String, action: WindowAction)
     case windowAction(id: String, pid: Int32, action: WindowAction)
+    /// Pinch to resize the window under (x, y) (0...1 on the main display). phase: 0 begin, 1 change, 2 end. scale is relative to the size at begin; (dx, dy) moves the window too (fractions of the display).
+    /// 3-finger drag: moves the window under (x, y) by (dx, dy), as fractions of the main display. phase: 0 begin, 1 change, 2 end.
+    case moveWindow(x: Double, y: Double, dx: Double, dy: Double, phase: Int)
+    case resizeWindow(x: Double, y: Double, scale: Double, dx: Double, dy: Double, phase: Int)
 }
 
 enum ServerMessage: Codable {

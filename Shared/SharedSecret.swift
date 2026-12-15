@@ -27,6 +27,9 @@ enum SharedSecret {
         return s
     }
 
+    /// Status of the last failed keychain write (e.g. -34018 = missing keychain entitlement).
+    nonisolated(unsafe) static var lastError: OSStatus = errSecSuccess
+
     /// Mac side: reuse the existing secret or create and store a new one.
     static func readOrCreate() -> String? {
         if let s = read() { return s }
@@ -36,7 +39,9 @@ enum SharedSecret {
         var q = baseQuery
         q[kSecValueData as String] = Data(secret.utf8)
         q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess ? secret : nil
+        let status = SecItemAdd(q as CFDictionary, nil)
+        lastError = status
+        return status == errSecSuccess ? secret : nil
     }
 
     /// Constant-time comparison.

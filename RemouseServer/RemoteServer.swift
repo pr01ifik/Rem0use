@@ -13,6 +13,10 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
     @Published var pin: String
     @Published var status = String(localized: "Démarrage…")
     @Published var clientName: String?
+    @Published var connectedSince: Date?
+    @Published var screenInfoText: String?
+    /// Set when the iCloud Keychain secret could not be stored: only the PIN works then.
+    @Published var autoConnectIssue: String?
     @Published var hasAccessibility = AXIsProcessTrusted()
     @Published var hasScreenRecording = CGPreflightScreenCaptureAccess()
 
@@ -23,6 +27,8 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
     private var frameInFlight = false
     private var frameSentAt = Date.distantPast
     private let injector = InputInjector()
+    private var desktopDrag = false
+    private var desktopDown = false
     private let screen = ScreenStreamer()
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
@@ -40,10 +46,14 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
                 try? s.send(data, toPeers: [peer], with: .reliable)
             }
         }
+        DockHider.restore()      // a previous run may have crashed while the Dock was hidden
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { _ in DockHider.restore(sync: true) }
         screen.onError = { [weak self] msg in DispatchQueue.main.async { self?.send(.screenError(msg)) } }
     }
 
     private static func randomPIN() -> String { String(format: "%06d", Int.random(in: 0...999_999)) }
+
+    func disconnectClient() { session?.disconnect() }
 
     func regeneratePIN() {
         pin = Self.randomPIN()
@@ -81,6 +91,10 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
     func start() {
         guard advertiser == nil else { return }
         accountSecret = SharedSecret.readOrCreate()   // synced to the iPhones of the same Apple ID
+        NSLog("Rem0use: iCloud Keychain secret %@ (status %d)", accountSecret == nil ? "UNAVAILABLE" : "ready", SharedSecret.lastError)
+        if accountSecret == nil {
+            autoConnectIssue = String(localized: "Trousseau iCloud indisponible (code \(SharedSecret.lastError)) : connexion automatique désactivée, utilise le PIN.")
+        }
         let a = MCNearbyServiceAdvertiser(peer: myPeer, discoveryInfo: nil, serviceType: remouseServiceType)
         a.delegate = self
         a.startAdvertisingPeer()
@@ -125,13 +139,17 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
                 switch state {
                 case .connected:
                     self.clientName = peerID.displayName
+                    self.connectedSince = Date()
                     self.pin = Self.randomPIN()     // single use: the next iPhone needs the new code
                     self.status = String(localized: "Connecté : \(peerID.displayName)")
                     self.injector.releaseAll()
                 case .notConnected:
                     self.session = nil
                     self.clientName = nil
+                    self.connectedSince = nil
+                    self.screenInfoText = nil
                     self.injector.releaseAll()
+                    DockHider.restore()
                     Task { await self.screen.stop() }
                     self.status = String(localized: "En attente de l'iPhone…")
                 default: break
@@ -147,7 +165,10 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
                 guard session === self.session else { return }
                 switch message {
                 case .startScreen(let w, let fps, let q): self.startScreen(width: w, fps: fps, quality: q, peer: peerID)
-                case .stopScreen: Task { await self.screen.stop() }
+                case .stopScreen:
+                    self.screenInfoText = nil
+                    DockHider.restore()
+                    Task { await self.screen.stop() }
                 case .frameAck: self.frameInFlight = false
                 case .requestWindows: self.sendWindows()
                 case .sendToPhone(let pid, let bundleID):
@@ -163,6 +184,36 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.sendWindows() }
                 case .windowAction(let id, let pid, let action):
                     DispatchQueue.global(qos: .userInitiated).async { WindowManager.perform(action, id: id, pid: pid) }
+                case .moveWindow(let x, let y, let dx, let dy, let phase):
+                    // No window under the finger (desktop): the same gesture draws the selection rectangle with the mouse.
+                    if phase == 0 { self.desktopDrag = !WindowManager.windowExists(x: x, y: y); self.desktopDown = false }
+                    if self.desktopDrag {
+                        if phase == 1 {
+                            if !self.desktopDown {
+                                self.injector.handle(.moveTo(x: x, y: y))
+                                self.injector.handle(.button(.left, down: true, clickCount: 1))
+                                self.desktopDown = true
+                            }
+                            self.injector.handle(.moveTo(x: x + dx, y: y + dy))
+                        } else if phase == 2 {
+                            if self.desktopDown { self.injector.handle(.button(.left, down: false, clickCount: 1)) }
+                            self.desktopDrag = false; self.desktopDown = false
+                        }
+                    } else {
+                        WindowManager.move(x: x, y: y, dx: dx, dy: dy, phase: phase)
+                    }
+                case .resizeWindow(let x, let y, let scale, let dx, let dy, let phase):
+                    WindowManager.resize(x: x, y: y, scale: scale, dx: dx, dy: dy, phase: phase)
+                case .appAction(let id, let action):
+                    for app in NSRunningApplication.runningApplications(withBundleIdentifier: id) {
+                        switch action {
+                        case .hideApp: app.hide()
+                        case .quitApp: app.terminate()
+                        case .forceQuitApp: app.forceTerminate()
+                        default: break
+                        }
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { self.sendApps() }
                 case .requestApps: self.sendApps()
                 case .launchApp(let id): AppCatalog.launch(bundleID: id)
                 default: self.injector.handle(message)
@@ -187,6 +238,8 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
 
     private func startScreen(width: Int, fps: Int, quality: Double, peer: MCPeerID) {
         frameInFlight = false
+        DockHider.hide()
+        screenInfoText = String(localized: "Écran partagé · \(width) px")
         Task {
             if let size = await screen.start(width: width, fps: fps, quality: quality) {
                 send(.screenInfo(width: size.width, height: size.height))

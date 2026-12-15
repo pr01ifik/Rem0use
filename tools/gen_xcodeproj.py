@@ -12,12 +12,12 @@ targets = [
               "INFOPLIST_KEY_UILaunchScreen_Generation":"YES",
               "INFOPLIST_KEY_UISupportedInterfaceOrientations":'"UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"',
               "INFOPLIST_KEY_UIApplicationSceneManifest_Generation":"YES",
-              "INFOPLIST_KEY_CFBundleDisplayName":"Rem0use","ASSETCATALOG_COMPILER_APPICON_NAME":"AppIcon"}),
+              "INFOPLIST_KEY_CFBundleDisplayName":"Rem0use","ASSETCATALOG_COMPILER_APPICON_NAME":"AppIcon","CODE_SIGN_ENTITLEMENTS":"RemouseClient/Rem0use.entitlements"}),
   dict(name="Rem0useServer", dir="RemouseServer", sdk="macosx", product="Rem0useServer.app", bundle="com.example.rem0use.server",
        extra={"MACOSX_DEPLOYMENT_TARGET":"15.0","INFOPLIST_FILE":"RemouseServer/Info.plist","INFOPLIST_KEY_LSUIElement":"YES",
               "INFOPLIST_KEY_LSApplicationCategoryType":'"public.app-category.utilities"',
               "INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription":'"Rem0use accepte la connexion de ton iPhone en Bluetooth."',
-              "ASSETCATALOG_COMPILER_APPICON_NAME":"AppIcon","ENABLE_APP_SANDBOX":"NO","ENABLE_HARDENED_RUNTIME":"NO"}),
+              "ASSETCATALOG_COMPILER_APPICON_NAME":"AppIcon","ENABLE_APP_SANDBOX":"NO","ENABLE_HARDENED_RUNTIME":"NO","CODE_SIGN_ENTITLEMENTS":"RemouseServer/Rem0useServer.entitlements"}),
 ]
 shared = sorted(glob.glob("Shared/*.swift"))
 objs = []   # (id, body)

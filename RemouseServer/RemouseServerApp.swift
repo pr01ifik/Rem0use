@@ -9,12 +9,34 @@ struct RemouseServerApp: App {
         MenuBarExtra("Rem0use", systemImage: server.clientName == nil ? "iphone.slash" : "iphone.radiowaves.left.and.right") {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Rem0use").font(.headline)
-                Text(server.status).foregroundStyle(.secondary)
+                if let name = server.clientName {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label(name, systemImage: "iphone.radiowaves.left.and.right").font(.headline)
+                        if let since = server.connectedSince {
+                            HStack(spacing: 4) {
+                                Text("Connecté depuis")
+                                Text(since, style: .relative)
+                            }.font(.caption).foregroundStyle(.secondary)
+                        }
+                        Label(server.screenInfoText ?? String(localized: "Écran non partagé"),
+                              systemImage: server.screenInfoText == nil ? "rectangle.slash" : "rectangle.on.rectangle")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button("Déconnecter l'iPhone") { server.disconnectClient() }
+                    }
+                    .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
+                } else {
+                    Text(server.status).foregroundStyle(.secondary)
+                }
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Code PIN à saisir sur l'iPhone").font(.caption).foregroundStyle(.secondary)
                     Text(server.pin).font(.system(size: 28, weight: .semibold, design: .monospaced))
                     Button("Nouveau code") { server.regeneratePIN() }
+                }
+
+                if let issue = server.autoConnectIssue {
+                    Label(issue, systemImage: "icloud.slash").font(.caption).foregroundStyle(.orange)
                 }
 
                 if !server.hasAccessibility || !server.hasScreenRecording {

@@ -157,7 +157,12 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
         guard let s = session, let peer = s.connectedPeers.first, let data = try? encoder.encode(m) else { return }
         // Absolute pointer positions are superseded by the next one, so they may be dropped.
         var mode = MCSessionSendDataMode.reliable
-        if !reliable, case .moveTo = m { mode = .unreliable }
+        if !reliable {
+            switch m {
+            case .moveTo, .moveWindow, .resizeWindow: mode = .unreliable
+            default: break
+            }
+        }
         try? s.send(data, toPeers: [peer], with: mode)
     }
 

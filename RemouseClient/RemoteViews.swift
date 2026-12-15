@@ -522,6 +522,12 @@ struct ScreenTab: View {
     @AppStorage("screenMouse") private var mouseEffect = true
     @State private var selectedWin: String?
     @State private var showEdit = false
+    @State private var typed = ""
+    @AppStorage("screenDock") private var showDock = true
+    @State private var showLauncher = false
+    @State private var launcherQuery = ""
+    @AppStorage("favoriteApps") private var favoritesRaw = ""
+    @State private var typedToken = 0
     @State private var editToken = 0
     @AppStorage("sensitivity") private var sensitivity = 1.6
     @AppStorage("naturalScroll") private var naturalScroll = true
@@ -553,7 +559,13 @@ struct ScreenTab: View {
                 controlIcon(mouseEffect ? "computermouse.fill" : "computermouse", on: mouseEffect)
             }
             .accessibilityLabel(mouseEffect ? "Effet souris activé" : "Effet souris désactivé")
-            if landscape { Button { showDesktop() } label: { controlIcon("menubar.dock.rectangle") } }
+            if landscape {
+                Button {
+                    showDock.toggle()
+                    if showDock { client.send(.requestApps) }
+                } label: { controlIcon("dock.rectangle", on: showDock) }
+                Button { showDesktop() } label: { controlIcon("menubar.dock.rectangle") }
+            }
             Button { showEdit.toggle(); editToken += 1 } label: { controlIcon("doc.on.clipboard") }
             Button { typing.toggle() } label: { controlIcon(typing ? "keyboard.chevron.compact.down" : "keyboard") }
         }
@@ -578,6 +590,7 @@ struct ScreenTab: View {
 
             ZStack {
                 (landscape ? Color.black : Color.clear)
+                ZStack {
                 if let img = client.screenImage {
                     // In landscape, "fill" covers the whole iPhone screen and crops the top/bottom a little.
                     let img = Image(uiImage: img).resizable()
@@ -596,14 +609,37 @@ struct ScreenTab: View {
                 }
                 TouchScreenSurface(client: client, imageSize: client.screenImage?.size, fill: showsFill,
                                    naturalScroll: naturalScroll, sensitivity: sensitivity, mouseEffect: mouseEffect, onDoubleTap: { typing = true },
-                                   onSelection: { revealEdit() }, onInteract: { showEdit = false })
-                KeyCapture(active: $typing, onText: { client.send(.text($0)) }, onDelete: { client.send(.key(.delete, modifiers: [])) },
-                           onKey: { client.send(.key($0, modifiers: [])) })
+                                   onSelection: nil, onInteract: { showEdit = false })
+                }
+                // Same room on both sides: the Mac image stays centred and never sits under the dock.
+                .padding(.horizontal, landscape && !showsFill ? max(safeInsets.left, 0) + 70 : 0)
+                KeyCapture(active: $typing,
+                           onText: { client.send(.text($0)); echo($0) },
+                           onDelete: { client.send(.key(.delete, modifiers: [])); if !typed.isEmpty { typed.removeLast(); typedToken += 1 } },
+                           onKey: { client.send(.key($0, modifiers: [])); if $0 == .returnKey || $0 == .escape || $0 == .tab { typed = "" } })
                     .frame(width: 1, height: 1).opacity(0.01).allowsHitTesting(false)
             }
             .overlay(alignment: .topTrailing) { controls }
-            .overlay(alignment: .bottom) { if showEdit { editBar.padding(.bottom, 10).transition(.move(edge: .bottom).combined(with: .opacity)) } }
+            .overlay(alignment: .topLeading) { if landscape { sideDock } }
+            .overlay { if showLauncher { launcher.transition(.opacity) } }
+            .animation(.easeOut(duration: 0.18), value: showLauncher)
+            .overlay(alignment: .bottom) {
+                VStack(spacing: 8) {
+                    if typing && !typed.isEmpty { typedPreview.transition(.opacity) }
+                    if showEdit { editBar.transition(.move(edge: .bottom).combined(with: .opacity)) }
+                }
+                .padding(.bottom, 10)
+            }
             .animation(.easeOut(duration: 0.2), value: showEdit)
+            .animation(.easeOut(duration: 0.2), value: showDock)
+            .animation(.easeOut(duration: 0.15), value: typed.isEmpty)
+            .task(id: typedToken) {
+                // The preview fades out after a pause in typing.
+                guard !typed.isEmpty else { return }
+                try? await Task.sleep(for: .seconds(4))
+                if !Task.isCancelled { typed = "" }
+            }
+            .onChange(of: typing) { _, on in if !on { typed = "" } }
             .task(id: editToken) {
                 guard showEdit else { return }
                 try? await Task.sleep(for: .seconds(8))
@@ -621,12 +657,12 @@ struct ScreenTab: View {
         .onChange(of: active) { _, on in on ? start() : client.send(.stopScreen) }
         .onAppear { if active { start() } }
         .sheet(item: $client.transfer) { TransferSheet(transfer: $0) }
-        .task(id: active && !landscape) {
-            guard active, !landscape else { return }
+        .task(id: active) {
+            guard active else { return }
             if client.icons.isEmpty { client.send(.requestApps) }
             while !Task.isCancelled {
                 client.send(.requestWindows)
-                try? await Task.sleep(for: .seconds(2.5))
+                try? await Task.sleep(for: .seconds(landscape ? 1.5 : 2.5))
             }
         }
     }
@@ -744,6 +780,144 @@ struct ScreenTab: View {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         client.send(.showDesktop)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { client.send(.requestWindows) }
+    }
+
+    /// Landscape: window buttons (red / yellow / green) and a scrollable dock in the black strip beside the Mac screen.
+    private var sideDock: some View {
+        let favs = Set(favoritesRaw.split(separator: ",").map(String.init))
+        let list = client.apps.filter { favs.contains($0.bundleID) || $0.running }
+            .sorted { (favs.contains($0.bundleID) ? 0 : 1, $0.name) < (favs.contains($1.bundleID) ? 0 : 1, $1.name) }
+        return VStack(spacing: 8) {
+            if let w = currentWindow {
+                VStack(spacing: 9) {
+                    trafficLight(.red, "xmark") { act(w, .close) }
+                    trafficLight(.yellow, "minus") { act(w, .minimize) }
+                    trafficLight(.green, "arrow.up.left.and.arrow.down.right") { act(w, .maximize) }
+                }
+                .padding(.horizontal, 8).padding(.vertical, 9)
+                .background(.black.opacity(0.7), in: Capsule())
+            }
+            Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                client.send(.requestApps)
+                launcherQuery = ""
+                showLauncher = true
+            } label: {
+                Image(systemName: "square.grid.2x2.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 44, height: 44).background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 14))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Lanceur d'apps")
+            if showDock {
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 10) {
+                        ForEach(list) { app in
+                            Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                client.send(.launchApp(bundleID: app.bundleID))
+                            } label: {
+                                VStack(spacing: 2) {
+                                    Group {
+                                        if let icon = client.icons[app.bundleID] { Image(uiImage: icon).resizable().scaledToFit() }
+                                        else { RoundedRectangle(cornerRadius: 9).fill(.white.opacity(0.2)) }
+                                    }
+                                    .frame(width: 40, height: 40)
+                                    Circle().fill(app.running ? Color.white.opacity(0.85) : .clear).frame(width: 4, height: 4)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button { client.send(.launchApp(bundleID: app.bundleID)) } label: { Label(app.running ? "Mettre au premier plan" : "Ouvrir", systemImage: "arrow.up.forward.app") }
+                                if app.running {
+                                    Button { client.send(.appAction(bundleID: app.bundleID, action: .hideApp)) } label: { Label("Masquer l'app", systemImage: "eye.slash") }
+                                    Button(role: .destructive) { client.send(.appAction(bundleID: app.bundleID, action: .quitApp)) } label: { Label("Quitter l'app", systemImage: "power") }
+                                    Button(role: .destructive) { client.send(.appAction(bundleID: app.bundleID, action: .forceQuitApp)) } label: { Label("Forcer à quitter", systemImage: "exclamationmark.octagon") }
+                                }
+                            }
+                            .accessibilityLabel(app.name)
+                        }
+                        if list.isEmpty { ProgressView().tint(.white).padding(.vertical, 20) }
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 8)
+                }
+                .frame(width: 58)
+                .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 18))
+                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.12)))
+                .padding(.bottom, 8)
+            }
+        }
+        .padding(.leading, max(safeInsets.left, 0) + 6)
+        .padding(.top, 6)
+    }
+
+    /// Every app installed on the Mac, with search; a tap launches it (or brings it forward).
+    private var launcher: some View {
+        let q = launcherQuery.trimmingCharacters(in: .whitespaces)
+        let list = client.apps.filter { q.isEmpty || $0.name.localizedCaseInsensitiveContains(q) }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        return ZStack {
+            Color.black.opacity(0.55).ignoresSafeArea().onTapGesture { showLauncher = false }
+            VStack(spacing: 10) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Rechercher une app", text: $launcherQuery)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Button { showLauncher = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.plain)
+                }
+                .padding(10).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 12)], spacing: 14) {
+                        ForEach(list) { app in
+                            Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                client.send(.launchApp(bundleID: app.bundleID))
+                                showLauncher = false
+                            } label: {
+                                VStack(spacing: 4) {
+                                    Group {
+                                        if let icon = client.icons[app.bundleID] { Image(uiImage: icon).resizable().scaledToFit() }
+                                        else { RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.2)) }
+                                    }
+                                    .frame(width: 52, height: 52)
+                                    Text(app.name).font(.system(size: 11)).lineLimit(1).foregroundStyle(.white)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                if list.isEmpty { Text(client.apps.isEmpty ? "Chargement…" : "Aucune app").foregroundStyle(.white.opacity(0.7)) }
+            }
+            .padding(14)
+            .frame(maxWidth: 560, maxHeight: 340)
+            .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 22))
+        }
+    }
+
+    private func trafficLight(_ color: Color, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: { UIImpactFeedbackGenerator(style: .light).impactOccurred(); action() }) {
+            Image(systemName: symbol).font(.system(size: 10, weight: .heavy)).foregroundStyle(.black.opacity(0.6))
+                .frame(width: 26, height: 26).background(color, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(symbol == "xmark" ? "Fermer" : symbol == "minus" ? "Réduire" : "Agrandir")
+    }
+
+    /// What is being typed, shown just above the keyboard (the Mac screen is hidden behind it).
+    private var typedPreview: some View {
+        Text(typed.suffix(80))
+            .font(.callout).lineLimit(1).truncationMode(.head)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(.black.opacity(0.78), in: Capsule())
+            .padding(.horizontal, 16)
+    }
+
+    private func echo(_ text: String) {
+        if text.contains("\n") { typed = ""; return }
+        typed += text; typedToken += 1
     }
 
     private func revealEdit() {
