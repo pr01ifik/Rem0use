@@ -82,9 +82,27 @@ struct TouchScreenSurface: UIViewRepresentable {
             parent.client.send(.moveTo(x: x, y: y), reliable: true)
         }
 
+        /// Near a screen edge the Dock (or the menu bar) reacts to the hover first: it reveals itself and magnifies
+        /// its icons. A click sent right after the jump would land on a neighbouring icon, so we let it settle.
+        private func nearEdge(_ p: CGPoint, in view: UIView) -> Bool {
+            let (x, y) = normalized(p, in: view)
+            return y > 0.85 || x < 0.07 || x > 0.93
+        }
+
+        /// Moves the pointer, and when it is at an edge waits for the hover, re-aims at the final position, then clicks.
+        private func clickAt(_ p: CGPoint, in v: UIView, _ button: MouseButton) {
+            place(p, in: v)
+            guard nearEdge(p, in: v) else { parent.client.click(button); return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self, weak v] in
+                guard let self, let v else { return }
+                self.place(p, in: v)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.parent.client.click(button) }
+            }
+        }
+
         @objc func tap(_ g: UITapGestureRecognizer) {
             guard let v = g.view else { return }
-            haptic.impactOccurred(); place(g.location(in: v), in: v); parent.client.click(.left)
+            haptic.impactOccurred(); clickAt(g.location(in: v), in: v, .left)
             parent.onInteract?()
         }
 
@@ -99,7 +117,7 @@ struct TouchScreenSurface: UIViewRepresentable {
 
         @objc func rightClick(_ g: UITapGestureRecognizer) {
             guard let v = g.view else { return }
-            haptic.impactOccurred(intensity: 1); place(g.location(in: v), in: v); parent.client.click(.right)
+            haptic.impactOccurred(intensity: 1); clickAt(g.location(in: v), in: v, .right)
         }
 
         @objc func pan(_ g: UIPanGestureRecognizer) {

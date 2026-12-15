@@ -31,7 +31,40 @@ enum TransferService {
         if bundleID == "com.spotify.client", let p = await spotifyTrack() { return p }
         let p = await selection(pid: pid, copy: copy)
         if p.kind != .nothing { return p }
-        return universal(pid: pid) ?? p
+        if let u = universal(pid: pid) { return u }
+        if let a = iPhoneApp(pid: pid, bundleID: bundleID) { return a }
+        return titleOnly(pid: pid) ?? p
+    }
+
+    // MARK: Open the same app on the iPhone
+
+    /// iPhone URL schemes of Apple apps that exist on both platforms.
+    private static let appSchemes: [String: String] = [
+        "com.apple.Notes": "mobilenotes://", "com.apple.mail": "message://", "com.apple.Maps": "maps://",
+        "com.apple.Music": "music://", "com.apple.reminders": "x-apple-reminderkit://", "com.apple.iCal": "calshow://",
+        "com.apple.FaceTime": "facetime://", "com.apple.Photos": "photos-redirect://", "com.apple.podcasts": "podcasts://",
+        "com.apple.iBooksX": "itms-books://", "com.apple.shortcuts": "shortcuts://", "com.apple.Home": "x-hm://",
+        "com.apple.MobileSMS": "sms:", "com.apple.TV": "videos://", "com.apple.AddressBook": "contacts://",
+        "com.apple.findmy": "findmy://", "com.apple.Passwords": "apple-passwords://",
+    ]
+
+    /// Apple app → its iPhone twin; any other app → its App Store search page on the iPhone.
+    private static func iPhoneApp(pid: pid_t, bundleID: String) -> Payload? {
+        let name = NSRunningApplication(processIdentifier: pid)?.localizedName ?? ""
+        if let scheme = appSchemes[bundleID] { return Payload(kind: .url, value: scheme, title: name) }
+        guard !name.isEmpty, !bundleID.hasPrefix("com.apple."),
+              let q = name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { return nil }
+        return Payload(kind: .url, value: "itms-apps://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?q=\(q)", title: name)
+    }
+
+    private static func titleOnly(pid: pid_t) -> Payload? {
+        let app = AXUIElementCreateApplication(pid)
+        var w: CFTypeRef?, t: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &w) == .success,
+              let w, CFGetTypeID(w) == AXUIElementGetTypeID(),
+              AXUIElementCopyAttributeValue(w as! AXUIElement, kAXTitleAttribute as CFString, &t) == .success,
+              let s = (t as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else { return nil }
+        return Payload(kind: .text, value: s, title: "")
     }
 
     /// Any app, whatever it shows: a link under focus, the document open in the window (web address or file name),
@@ -56,7 +89,7 @@ enum TransferService {
             if ["http", "https"].contains(u.scheme) { return Payload(kind: .url, value: d, title: title) }
             if u.isFileURL { return Payload(kind: .text, value: u.lastPathComponent, title: title) }
         }
-        return title.isEmpty ? nil : Payload(kind: .text, value: title, title: "")
+        return nil
     }
 
     // MARK: Browsers (AppleScript; macOS asks the user to allow it the first time)
