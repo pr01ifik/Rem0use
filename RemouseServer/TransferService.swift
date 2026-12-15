@@ -29,7 +29,34 @@ enum TransferService {
         // Any other app: what is selected (read directly, no clipboard), a music track, a link in a document…
         if let t = accessibilitySelection(pid: pid) { return payload(for: t) }
         if bundleID == "com.spotify.client", let p = await spotifyTrack() { return p }
-        return await selection(pid: pid, copy: copy)
+        let p = await selection(pid: pid, copy: copy)
+        if p.kind != .nothing { return p }
+        return universal(pid: pid) ?? p
+    }
+
+    /// Any app, whatever it shows: a link under focus, the document open in the window (web address or file name),
+    /// else the window title, so something always reaches the iPhone.
+    private static func universal(pid: pid_t) -> Payload? {
+        let app = AXUIElementCreateApplication(pid)
+        func attr(_ el: AXUIElement, _ name: String) -> CFTypeRef? {
+            var v: CFTypeRef?
+            return AXUIElementCopyAttributeValue(el, name as CFString, &v) == .success ? v : nil
+        }
+        func element(_ v: CFTypeRef?) -> AXUIElement? {
+            guard let v, CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
+            return (v as! AXUIElement)
+        }
+        let window = element(attr(app, kAXFocusedWindowAttribute)) ?? element(attr(app, kAXMainWindowAttribute))
+        let title = (window.flatMap { attr($0, kAXTitleAttribute) } as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        for el in [element(attr(app, kAXFocusedUIElementAttribute)), window].compactMap({ $0 }) {
+            if let u = attr(el, kAXURLAttribute) as? URL ?? (attr(el, kAXURLAttribute) as? String).flatMap(URL.init(string:)),
+               ["http", "https"].contains(u.scheme) { return Payload(kind: .url, value: u.absoluteString, title: title) }
+        }
+        if let w = window, let d = attr(w, kAXDocumentAttribute) as? String, let u = URL(string: d) {
+            if ["http", "https"].contains(u.scheme) { return Payload(kind: .url, value: d, title: title) }
+            if u.isFileURL { return Payload(kind: .text, value: u.lastPathComponent, title: title) }
+        }
+        return title.isEmpty ? nil : Payload(kind: .text, value: title, title: "")
     }
 
     // MARK: Browsers (AppleScript; macOS asks the user to allow it the first time)

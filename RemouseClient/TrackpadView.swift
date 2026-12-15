@@ -10,6 +10,8 @@ struct TrackpadSurface: UIViewRepresentable {
     var naturalScroll: Bool
     /// Called on a double tap (a double click on text usually means the user wants to type).
     var onDoubleTap: (() -> Void)? = nil
+    /// Called when a text selection probably just happened (double tap, or end of a drag).
+    var onSelection: (() -> Void)? = nil
 
     func makeUIView(context: Context) -> UIView {
         let v = UIView()
@@ -80,6 +82,7 @@ struct TrackpadSurface: UIViewRepresentable {
             parent.client.click(.left, count: 1)
             parent.client.click(.left, count: 2)
             parent.onDoubleTap?()
+            parent.onSelection?()
         }
         @objc func rightClick(_ g: UITapGestureRecognizer) { haptic.impactOccurred(intensity: 1); parent.client.click(.right) }
 
@@ -97,7 +100,7 @@ struct TrackpadSurface: UIViewRepresentable {
                 dragLast = p
                 parent.client.send(.move(dx: Double(d.x * parent.sensitivity), dy: Double(d.y * parent.sensitivity)))
             case .ended, .cancelled, .failed:
-                if dragging { parent.client.send(.button(.left, down: false, clickCount: 1)) }
+                if dragging { parent.client.send(.button(.left, down: false, clickCount: 1)); parent.onSelection?() }
                 dragging = false
             default: break
             }

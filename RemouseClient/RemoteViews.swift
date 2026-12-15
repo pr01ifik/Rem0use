@@ -168,6 +168,8 @@ struct PointerTab: View {
     @State private var typing = false
     @State private var lastLeftClick = Date.distantPast
     @State private var leftRun = 0
+    @State private var showEdit = false
+    @State private var editToken = 0
     private let haptic = UIImpactFeedbackGenerator(style: .medium)
 
     var body: some View {
@@ -190,7 +192,7 @@ struct PointerTab: View {
                 RoundedRectangle(cornerRadius: 24).fill(.quaternary)
                 if mode == 0 {
                     TrackpadSurface(client: client, sensitivity: sensitivity, naturalScroll: naturalScroll,
-                                    onDoubleTap: { typing = true })
+                                    onDoubleTap: { typing = true }, onSelection: { revealEdit() })
                         .clipShape(RoundedRectangle(cornerRadius: 24))
                     Text("1 doigt : déplacer · tap : clic\n2 doigts : défiler · tap 2 doigts : clic droit\nMaintenir puis glisser : déplacer-déposer")
                         .font(.footnote).multilineTextAlignment(.center)
@@ -200,11 +202,26 @@ struct PointerTab: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                Button { typing.toggle() } label: {
-                    Image(systemName: typing ? "keyboard.chevron.compact.down" : "keyboard").font(.footnote).padding(8)
-                        .background(.black.opacity(0.35), in: Circle()).foregroundStyle(.white.opacity(0.85))
+                HStack(spacing: 4) {
+                    Button { showEdit.toggle(); editToken += 1 } label: {
+                        Image(systemName: "doc.on.clipboard").font(.footnote).padding(8)
+                            .background(.black.opacity(0.35), in: Circle()).foregroundStyle(.white.opacity(0.85))
+                    }
+                    Button { typing.toggle() } label: {
+                        Image(systemName: typing ? "keyboard.chevron.compact.down" : "keyboard").font(.footnote).padding(8)
+                            .background(.black.opacity(0.35), in: Circle()).foregroundStyle(.white.opacity(0.85))
+                    }
                 }
                 .padding(8)
+            }
+            .overlay(alignment: .bottom) {
+                if showEdit { editBar.padding(.bottom, 10).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            }
+            .animation(.easeOut(duration: 0.2), value: showEdit)
+            .task(id: editToken) {
+                guard showEdit else { return }
+                try? await Task.sleep(for: .seconds(8))
+                if !Task.isCancelled { showEdit = false }
             }
 
             KeyCapture(active: $typing, onText: { client.send(.text($0)) }, onDelete: { client.send(.key(.delete, modifiers: [])) },
@@ -302,7 +319,7 @@ struct PointerTab: View {
                         if b == .left {
                             leftRun = Date().timeIntervalSince(lastLeftClick) < 0.5 ? leftRun + 1 : 1
                             lastLeftClick = Date()
-                            if leftRun >= 2 { typing = true }
+                            if leftRun >= 2 { typing = true; revealEdit() }
                         }
                         client.send(.button(b, down: true, clickCount: b == .left ? max(leftRun, 1) : 1))
                     }
@@ -312,6 +329,36 @@ struct PointerTab: View {
                     if mode == 1 { quietUntil = Date().addingTimeInterval(0.15) }
                     client.send(.button(b, down: false, clickCount: b == .left ? max(leftRun, 1) : 1))
                 })
+    }
+
+    private func revealEdit() { showEdit = true; editToken += 1 }
+
+    /// Cut / copy / paste / select all, sent to the Mac as ⌘X ⌘C ⌘V ⌘A.
+    private var editBar: some View {
+        HStack(spacing: 2) {
+            editButton("scissors", "Couper", "x")
+            editButton("doc.on.doc", "Copier", "c")
+            editButton("doc.on.clipboard", "Coller", "v")
+            editButton("character.textbox", "Tout sélectionner", "a")
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 8)
+        .background(.black.opacity(0.78), in: Capsule())
+    }
+
+    private func editButton(_ symbol: String, _ title: LocalizedStringKey, _ key: String) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            client.send(.shortcut(key: key, modifiers: [.command]))
+            editToken += 1
+        } label: {
+            VStack(spacing: 2) {
+                Image(systemName: symbol).font(.body)
+                Text(title).font(.caption2)
+            }
+            .frame(minWidth: 56).padding(.vertical, 6)
+        }
+        .buttonStyle(.plain)
     }
 
     private func slider(_ title: LocalizedStringKey, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
@@ -914,7 +961,7 @@ struct TransferSheet: View {
                 if !transfer.title.isEmpty { Text(transfer.title).font(.headline).lineLimit(2).multilineTextAlignment(.center) }
                 Text(transfer.value).font(.footnote).foregroundStyle(.secondary).lineLimit(3).multilineTextAlignment(.center)
                 if let url = URL(string: transfer.value) {
-                    Button { openURL(url); dismiss() } label: { Label("Ouvrir", systemImage: "safari").frame(maxWidth: .infinity) }
+                    Button { openURL(url); dismiss() } label: { Label("Ouvrir", systemImage: url.scheme == "sms" ? "message.fill" : "safari").frame(maxWidth: .infinity) }
                         .buttonStyle(.borderedProminent).controlSize(.large)
                 }
                 actions
