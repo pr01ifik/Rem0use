@@ -89,4 +89,6 @@ let remouseServiceType = "rem0use"
 struct InviteContext: Codable {
     let pin: String
     let deviceName: String
+    /// iCloud Keychain secret: proves the iPhone uses the same Apple ID as the Mac (PIN not needed).
+    var secret: String? = nil
 }

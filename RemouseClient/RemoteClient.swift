@@ -33,6 +33,7 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
     private let myPeer = MCPeerID(displayName: UIDevice.current.name)
     private var browser: MCNearbyServiceBrowser?
     private var session: MCSession?
+    private var autoTried: Set<String> = []
     private let encoder = JSONEncoder()
 
     func startBrowsing() {
@@ -51,12 +52,18 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
                 self.macs.removeAll { $0.peer == peerID }
                 self.macs.append(DiscoveredMac(peer: peerID))
                 self.macs.sort { $0.name < $1.name }
+                self.autoConnectIfPossible(DiscoveredMac(peer: peerID))
             }
         }
     }
 
     nonisolated func browser(_ browser: MCNearbyServiceBrowser, lostPeer peerID: MCPeerID) {
-        DispatchQueue.main.async { MainActor.assumeIsolated { self.macs.removeAll { $0.peer == peerID } } }
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                self.macs.removeAll { $0.peer == peerID }
+                self.autoTried.remove(peerID.displayName)
+            }
+        }
     }
 
     nonisolated func browser(_ browser: MCNearbyServiceBrowser, didNotStartBrowsingForPeers error: Error) {
@@ -65,13 +72,20 @@ final class RemoteClient: NSObject, ObservableObject, MCNearbyServiceBrowserDele
 
     // MARK: Connection
 
-    func connect(to mac: DiscoveredMac, pin: String) {
+    /// Same Apple ID as the Mac: the iCloud Keychain secret replaces the PIN. Tried once per sighting of a Mac.
+    private func autoConnectIfPossible(_ mac: DiscoveredMac) {
+        guard state == .idle, !autoTried.contains(mac.id), let secret = SharedSecret.read() else { return }
+        autoTried.insert(mac.id)
+        connect(to: mac, pin: "", secret: secret)
+    }
+
+    func connect(to mac: DiscoveredMac, pin: String, secret: String? = nil) {
         disconnect()
         state = .connecting
         let s = MCSession(peer: myPeer, securityIdentity: nil, encryptionPreference: .required)
         s.delegate = self
         session = s
-        let ctx = try? encoder.encode(InviteContext(pin: pin, deviceName: UIDevice.current.name))
+        let ctx = try? encoder.encode(InviteContext(pin: pin, deviceName: UIDevice.current.name, secret: secret))
         browser?.invitePeer(mac.peer, to: s, withContext: ctx, timeout: 25)
     }
 

@@ -1,0 +1,48 @@
+import Foundation
+import Security
+
+/// A random secret stored in the iCloud Keychain (synchronizable item).
+/// The Mac creates it; every device signed in with the same Apple ID receives it,
+/// so an iPhone can prove it belongs to the same account without typing the PIN.
+enum SharedSecret {
+    private static let service = "app.rem0use.shared-secret"
+    private static let account = "same-apple-id"
+
+    private static var baseQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: account,
+         kSecAttrSynchronizable as String: kCFBooleanTrue as Any,
+         kSecUseDataProtectionKeychain as String: true]
+    }
+
+    /// The secret if it is already in the keychain (iPhone side: nil until iCloud has synced it).
+    static func read() -> String? {
+        var q = baseQuery
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess,
+              let data = out as? Data, let s = String(data: data, encoding: .utf8), !s.isEmpty else { return nil }
+        return s
+    }
+
+    /// Mac side: reuse the existing secret or create and store a new one.
+    static func readOrCreate() -> String? {
+        if let s = read() { return s }
+        var bytes = [UInt8](repeating: 0, count: 32)
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { return nil }
+        let secret = bytes.map { String(format: "%02x", $0) }.joined()
+        var q = baseQuery
+        q[kSecValueData as String] = Data(secret.utf8)
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess ? secret : nil
+    }
+
+    /// Constant-time comparison.
+    static func matches(_ a: String, _ b: String) -> Bool {
+        let x = Array(a.utf8), y = Array(b.utf8)
+        guard x.count == y.count else { return false }
+        return zip(x, y).reduce(0) { $0 | ($1.0 ^ $1.1) } == 0
+    }
+}

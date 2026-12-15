@@ -19,6 +19,7 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
     private let myPeer = MCPeerID(displayName: Host.current().localizedName ?? "Mac")
     private var advertiser: MCNearbyServiceAdvertiser?
     private var session: MCSession?
+    private var accountSecret: String?
     private var frameInFlight = false
     private var frameSentAt = Date.distantPast
     private let injector = InputInjector()
@@ -79,6 +80,7 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
 
     func start() {
         guard advertiser == nil else { return }
+        accountSecret = SharedSecret.readOrCreate()   // synced to the iPhones of the same Apple ID
         let a = MCNearbyServiceAdvertiser(peer: myPeer, discoveryInfo: nil, serviceType: remouseServiceType)
         a.delegate = self
         a.startAdvertisingPeer()
@@ -99,7 +101,8 @@ final class RemoteServer: NSObject, ObservableObject, MCNearbyServiceAdvertiserD
         let ctx = context.flatMap { try? JSONDecoder().decode(InviteContext.self, from: $0) }
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
-                guard let ctx, ctx.pin == self.pin else { invitationHandler(false, nil); return }
+                let sameAccount = ctx?.secret.map { s in self.accountSecret.map { SharedSecret.matches(s, $0) } ?? false } ?? false
+                guard let ctx, sameAccount || ctx.pin == self.pin else { invitationHandler(false, nil); return }
                 self.session?.disconnect()
                 let s = MCSession(peer: self.myPeer, securityIdentity: nil, encryptionPreference: .required)
                 s.delegate = self
