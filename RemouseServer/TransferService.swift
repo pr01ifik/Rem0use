@@ -25,6 +25,8 @@ enum TransferService {
             if let p = await browserTab(bundleID) { return p }
         }
         if isBrowser, let p = await addressBar(pid: pid, copy: copy) { return p }
+        if let p = await appleAppItem(bundleID) { return p }
+        if bundleID == "com.apple.mail", let p = await mailMessage() { return p }
         if bundleID == "com.apple.MobileSMS", let p = await messagesConversation(pid: pid) { return p }
         // Any other app: what is selected (read directly, no clipboard), a music track, a link in a document…
         if let t = accessibilitySelection(pid: pid) { return payload(for: t) }
@@ -164,23 +166,29 @@ enum TransferService {
         let script = """
         tell application id "com.apple.MobileSMS"
             repeat with c in chats
-                set ps to participants of c
-                set hit to false
-                if (count of ps) is 1 then
-                    if (name of item 1 of ps) is "\(safe)" or (handle of item 1 of ps) is "\(safe)" then set hit to true
-                else
-                    try
-                        if (name of c) is "\(safe)" then set hit to true
-                    end try
-                end if
-                if hit then
-                    set hs to {}
-                    repeat with p in ps
-                        set end of hs to (handle of p)
-                    end repeat
-                    set AppleScript's text item delimiters to ","
-                    return hs as text
-                end if
+                try
+                    set ps to participants of c
+                    set hit to false
+                    if (count of ps) is 1 then
+                        set n to ""
+                        try
+                            set n to name of item 1 of ps
+                        end try
+                        if n is "\(safe)" or (handle of item 1 of ps) is "\(safe)" then set hit to true
+                    else
+                        try
+                            if (name of c) is "\(safe)" then set hit to true
+                        end try
+                    end if
+                    if hit then
+                        set hs to {}
+                        repeat with p in ps
+                            set end of hs to (handle of p)
+                        end repeat
+                        set AppleScript's text item delimiters to ","
+                        return hs as text
+                    end if
+                end try
             end repeat
         end tell
         return ""
@@ -201,6 +209,81 @@ enum TransferService {
             url = "sms://open?addresses=" + list.compactMap { $0.addingPercentEncoding(withAllowedCharacters: allowed) }.joined(separator: ",")
         }
         return Payload(kind: .url, value: url, title: title)
+    }
+
+    private static func run(_ script: String, label: String) async -> String? {
+        await Task.detached {
+            var err: NSDictionary?
+            let r = NSAppleScript(source: script)?.executeAndReturnError(&err).stringValue
+            if let err { NSLog("Rem0use \(label) lookup failed: \(err)") }
+            return r
+        }.value
+    }
+
+    /// Notes: the selected note's text. Music: the playing track (opened in Apple Music on the iPhone).
+    /// Contacts: the selected card (name, phones, e-mails).
+    private static func appleAppItem(_ bundleID: String) async -> Payload? {
+        switch bundleID {
+        case "com.apple.Notes":
+            guard let out = await run("""
+            tell application id "com.apple.Notes"
+                set n to item 1 of (selection)
+                return (name of n) & linefeed & (plaintext of n)
+            end tell
+            """, label: "Notes") else { return nil }
+            let parts = out.components(separatedBy: "\n")
+            let body = parts.dropFirst().joined(separator: "\n").replacingOccurrences(of: "\u{FFFC}", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return Payload(kind: .text, value: String((body.isEmpty ? parts[0] : body).prefix(20000)), title: parts[0])
+        case "com.apple.Music":
+            guard let out = await run("""
+            tell application id "com.apple.Music" to return (name of current track) & " " & (artist of current track)
+            """, label: "Music"), !out.isEmpty,
+                  let q = out.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else { return nil }
+            return Payload(kind: .url, value: "https://music.apple.com/search?term=\(q)", title: out)
+        case "com.apple.AddressBook":
+            guard let out = await run("""
+            tell application id "com.apple.AddressBook"
+                set p to item 1 of (selection)
+                set r to name of p
+                repeat with ph in phones of p
+                    set r to r & linefeed & (value of ph)
+                end repeat
+                repeat with em in emails of p
+                    set r to r & linefeed & (value of em)
+                end repeat
+                return r
+            end tell
+            """, label: "Contacts"), !out.isEmpty else { return nil }
+            let parts = out.components(separatedBy: "\n")
+            return Payload(kind: .text, value: out, title: parts[0])
+        default: return nil
+        }
+    }
+
+    /// Mail: the selected message, as a message:// link that opens that very mail on the iPhone.
+    private static func mailMessage() async -> Payload? {
+        let script = """
+        tell application id "com.apple.mail"
+            set sel to selected messages of front message viewer
+            set m to item 1 of sel
+            return (message id of m) & linefeed & (subject of m)
+        end tell
+        """
+        let out: String? = await Task.detached {
+            var err: NSDictionary?
+            let r = NSAppleScript(source: script)?.executeAndReturnError(&err).stringValue
+            if let err { NSLog("Rem0use Mail lookup failed: \(err)") }
+            return r
+        }.value
+        guard let out else { return nil }
+        let parts = out.components(separatedBy: "\n")
+        let id = parts[0].trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty else { return nil }
+        let wrapped = id.hasPrefix("<") ? id : "<\(id)>"
+        var allowed = CharacterSet.urlPathAllowed; allowed.remove(charactersIn: "/+")
+        guard let enc = wrapped.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        return Payload(kind: .url, value: "message://" + enc, title: parts.dropFirst().joined(separator: " "))
     }
 
     private static func spotifyTrack() async -> Payload? {
